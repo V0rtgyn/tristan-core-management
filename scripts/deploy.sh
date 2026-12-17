@@ -46,7 +46,10 @@ if [[ -f "$MAP_SRC" ]]; then
   if [[ "$LOCAL_SIZE" != "$REMOTE_SIZE" ]]; then
     echo "  mengunggah $(numfmt --to=iec "$LOCAL_SIZE") ke CT $VMID (sekali saja)"
     scp -i "$PVE_KEY" -o BatchMode=yes "$MAP_SRC" "$PVE_HOST:/tmp/tcm-map.pmtiles" >/dev/null
-    run_pve "pct push $VMID /tmp/tcm-map.pmtiles $MAP_DEST &&       pct exec $VMID -- bash -lc 'chown tristan:tristan $MAP_DEST' &&       rm -f /tmp/tcm-map.pmtiles"
+    run_pve "pct exec $VMID -- mkdir -p $(dirname "$MAP_DEST") && \
+      pct push $VMID /tmp/tcm-map.pmtiles $MAP_DEST && \
+      pct exec $VMID -- bash -lc 'chown tristan:tristan $MAP_DEST' && \
+      rm -f /tmp/tcm-map.pmtiles"
   else
     echo "  basemap di server sudah sama, dilewati"
   fi

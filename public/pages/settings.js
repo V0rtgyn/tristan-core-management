@@ -1,8 +1,486 @@
-import { h } from "../assets/ui.js";
+import { api } from "../assets/api.js";
+import { state, can } from "../assets/store.js";
+import {
+  h, icon, toast, modal, confirmDialog, table, loading, errorBox,
+  field, selectEl, formData, fmtDT, badge,
+} from "../assets/ui.js";
 
-// Stub — akan diisi oleh agen.
-export default async function render(el) {
-  el.replaceChildren(
-    h("div", { class: "card" }, h("div", { class: "empty" }, "Halaman settings sedang dibangun.")),
+const ROLE_LABEL = { admin: "Admin", noc: "NOC", field: "Teknisi lapangan", viewer: "Viewer" };
+const ROLE_OPTIONS = [
+  { value: "admin", label: "Admin" },
+  { value: "noc", label: "NOC" },
+  { value: "field", label: "Teknisi lapangan" },
+  { value: "viewer", label: "Viewer" },
+];
+
+function roleLabel(role) { return ROLE_LABEL[role] || role || "—"; }
+
+function accessCard(title, message) {
+  return h("div", { class: "card" },
+    h("div", { class: "empty" },
+      h("strong", {}, title),
+      h("p", { class: "tiny", style: { marginTop: "6px" } }, message),
+    ),
   );
+}
+
+function cfgChip(on) {
+  return h("span", { class: `badge ${on ? "free" : "retired"}` }, on ? "Terkonfigurasi" : "Belum diset");
+}
+
+export default async function render(el, params, hit) {
+  el.replaceChildren();
+
+  const pageHead = h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Pengaturan"),
+      h("p", {}, "Identitas organisasi, integrasi, pengguna, dan keamanan akun."),
+    ),
+  );
+
+  if (!can("admin")) {
+    el.append(pageHead, accessCard("Akses khusus admin",
+      "Halaman pengaturan hanya dapat dibuka oleh role Admin. Hubungi administrator bila Anda perlu mengubah konfigurasi."));
+    return;
+  }
+
+  loading(el, "Memuat pengaturan");
+
+  let data;
+  try {
+    data = await api.get("/api/settings");
+  } catch (ex) {
+    el.replaceChildren(pageHead, errorBox(ex.status === 403
+      ? "Anda tidak memiliki akses ke pengaturan (khusus Admin)."
+      : ex.message));
+    return;
+  }
+
+  const s = data.settings || {};
+  const integrations = data.integrations || {};
+  state.settings = { ...s };
+
+  el.replaceChildren(pageHead);
+
+  /* ── Helper simpan form pengaturan ────────────────────────────────────── */
+  function bindSettingsForm(form, errEl, buildPayload, after) {
+    const submit = async (btn) => {
+      if (!form.checkValidity()) { form.reportValidity(); return; }
+      errEl.hidden = true;
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Menyimpan…";
+      try {
+        const payload = buildPayload(formData(form));
+        await api.patch("/api/settings", payload);
+        Object.assign(state.settings, payload);
+        toast("Pengaturan disimpan", "ok");
+        after?.(payload);
+      } catch (ex) {
+        errEl.textContent = ex.message;
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    };
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn && !btn.disabled) submit(btn);
+    });
+    return submit;
+  }
+
+  /* ── Organisasi ───────────────────────────────────────────────────────── */
+  const orgErr = h("div", { class: "error-box", hidden: true });
+  const orgForm = h("form", { class: "form-grid", novalidate: true },
+    h("div", { class: "full" },
+      field("Nama organisasi", h("input", {
+        name: "org_name", value: s.org_name ?? "", required: true, maxlength: 120,
+        placeholder: "Alinea Core",
+      })),
+    ),
+    h("div", { class: "full" },
+      field("Tagline", h("input", {
+        name: "org_tagline", value: s.org_tagline ?? "", maxlength: 160,
+        placeholder: "Core Fiber & Backbone Management",
+      })),
+    ),
+    h("div", { class: "full" },
+      field("Kontak dukungan", h("input", {
+        name: "support_contact", value: s.support_contact ?? "", maxlength: 200,
+        placeholder: "WA / telepon / email NOC",
+      }), "Ditampilkan pada komunikasi gangguan pelanggan."),
+      orgErr,
+    ),
+    h("div", { class: "form-actions full" },
+      h("button", { class: "btn primary", type: "submit" }, "Simpan organisasi"),
+    ),
+  );
+  bindSettingsForm(orgForm, orgErr, (d) => ({
+    org_name: (d.org_name || "").trim(),
+    org_tagline: (d.org_tagline || "").trim(),
+    support_contact: (d.support_contact || "").trim(),
+  }), (payload) => {
+    if (!state.meta) state.meta = {};
+    state.meta.org = { name: payload.org_name, tagline: payload.org_tagline };
+    const brand = document.querySelector(".brand strong");
+    if (brand) brand.textContent = payload.org_name || "Alinea Core";
+  });
+
+  const orgCard = h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h3", {}, "Organisasi")),
+    h("p", { class: "tiny", style: { marginBottom: "14px" } },
+      "Identitas ini dipakai di sidebar dan komunikasi internal."),
+    orgForm,
+  );
+
+  /* ── Integrasi ────────────────────────────────────────────────────────── */
+  const promChip = h("span", {});
+  const rlChip = h("span", {});
+  const refreshChips = () => {
+    promChip.replaceChildren(cfgChip(!!(state.settings.prometheus_url || "").trim()));
+    rlChip.replaceChildren(cfgChip(!!(state.settings.rlradius_base || "").trim()));
+  };
+
+  const intErr = h("div", { class: "error-box", hidden: true });
+  const intForm = h("form", { class: "form-grid", novalidate: true },
+    h("div", { class: "full" },
+      h("div", { class: "field" },
+        h("div", { class: "field-top" }, h("label", {}, "URL Prometheus"), promChip),
+        h("input", {
+          name: "prometheus_url", value: s.prometheus_url ?? "", maxlength: 500,
+          placeholder: "http://prometheus:9090", inputmode: "url",
+        }),
+        h("span", { class: "help" }, "Dipakai halaman Backbone untuk status perangkat."),
+      ),
+    ),
+    h("div", { class: "full" },
+      h("div", { class: "field" },
+        h("div", { class: "field-top" }, h("label", {}, "Basis RLRadius"), rlChip),
+        h("input", {
+          name: "rlradius_base", value: s.rlradius_base ?? "", maxlength: 500,
+          placeholder: "https://rlradius.example.id", inputmode: "url",
+        }),
+        h("span", { class: "help" }, "Disiapkan untuk sinkronisasi data pelanggan."),
+      ),
+      intErr,
+    ),
+    h("div", { class: "form-actions full" },
+      h("button", { class: "btn primary", type: "submit" }, "Simpan integrasi"),
+    ),
+  );
+  bindSettingsForm(intForm, intErr, (d) => ({
+    prometheus_url: (d.prometheus_url || "").trim(),
+    rlradius_base: (d.rlradius_base || "").trim(),
+  }), refreshChips);
+  refreshChips();
+
+  const intCard = h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h3", {}, "Integrasi")),
+    h("p", { class: "tiny", style: { marginBottom: "14px" } },
+      "Status Prometheus di halaman Backbone memakai URL di bawah; biarkan kosong bila belum tersedia."),
+    intForm,
+  );
+
+  /* ── Pengguna ─────────────────────────────────────────────────────────── */
+  const usersBody = h("div", {});
+
+  function openCreateUser() {
+    const err = h("div", { class: "error-box", hidden: true });
+    const form = h("form", { class: "form-grid", novalidate: true },
+      h("div", { class: "full" },
+        field("Username", h("input", {
+          name: "username", required: true, maxlength: 60, autocomplete: "off",
+          placeholder: "mis. budi.santoso",
+        }), "Huruf kecil; spasi otomatis diganti titik."),
+      ),
+      h("div", { class: "full" },
+        field("Nama lengkap", h("input", { name: "name", required: true, maxlength: 120, placeholder: "Budi Santoso" })),
+      ),
+      field("Role", selectEl(ROLE_OPTIONS, "field", { name: "role" })),
+      field("Password", h("input", {
+        name: "password", type: "password", required: true, minlength: 8,
+        autocomplete: "new-password", placeholder: "Minimal 8 karakter",
+      })),
+      h("div", { class: "full" }, err),
+    );
+
+    const m = modal({
+      title: "Tambah pengguna",
+      body: form,
+      actions: [
+        { label: "Batal", class: "ghost" },
+        { label: "Simpan", class: "primary", onClick: async (e) => {
+          const btn = e.currentTarget;
+          if (!form.checkValidity()) { form.reportValidity(); return false; }
+          err.hidden = true;
+          const label = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "Menyimpan…";
+          try {
+            const d = formData(form);
+            await api.post("/api/users", d);
+            toast(`Pengguna ${d.username} dibuat`, "ok");
+            await loadUsers();
+            return true;
+          } catch (ex) {
+            err.textContent = ex.message;
+            err.hidden = false;
+            return false;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+          }
+        } },
+      ],
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      m.box.querySelector(".modal-foot .btn.primary")?.click();
+    });
+  }
+
+  function openEditUser(u) {
+    const self = u.id === state.user.id;
+    const err = h("div", { class: "error-box", hidden: true });
+    const form = h("form", { class: "form-grid", novalidate: true },
+      h("div", { class: "full" },
+        field("Nama lengkap", h("input", {
+          name: "name", required: true, maxlength: 120, value: u.name ?? "",
+        })),
+      ),
+      field("Role", selectEl(ROLE_OPTIONS, u.role, { name: "role", disabled: self })),
+      h("div", { class: "field" },
+        h("label", {}, "Status akun"),
+        h("label", { class: "check-row" },
+          h("input", { type: "checkbox", name: "active", checked: !!u.active, disabled: self }),
+          " Akun aktif",
+        ),
+      ),
+      self ? h("p", { class: "tiny full" },
+        "Anda tidak dapat menurunkan role atau menonaktifkan akun sendiri.") : null,
+      h("div", { class: "full" }, err),
+    );
+
+    const m = modal({
+      title: `Edit pengguna — ${u.username}`,
+      body: form,
+      actions: [
+        { label: "Batal", class: "ghost" },
+        { label: "Simpan", class: "primary", onClick: async (e) => {
+          const btn = e.currentTarget;
+          if (!form.checkValidity()) { form.reportValidity(); return false; }
+          err.hidden = true;
+          const label = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "Menyimpan…";
+          try {
+            const d = formData(form);
+            const payload = self
+              ? { name: (d.name || "").trim() }
+              : { name: (d.name || "").trim(), role: d.role, active: !!d.active };
+            await api.patch(`/api/users/${u.id}`, payload);
+            toast("Pengguna diperbarui", "ok");
+            if (self && payload.name) {
+              state.user.name = payload.name;
+              const chip = document.querySelector(".user-chip .who strong");
+              if (chip) chip.textContent = payload.name;
+            }
+            await loadUsers();
+            return true;
+          } catch (ex) {
+            err.textContent = ex.message;
+            err.hidden = false;
+            return false;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+          }
+        } },
+      ],
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      m.box.querySelector(".modal-foot .btn.primary")?.click();
+    });
+  }
+
+  function openResetPassword(u) {
+    const err = h("div", { class: "error-box", hidden: true });
+    const form = h("form", { class: "form-grid", novalidate: true },
+      h("div", { class: "full" },
+        field("Password baru", h("input", {
+          name: "password", type: "password", required: true, minlength: 8,
+          autocomplete: "new-password", placeholder: "Minimal 8 karakter",
+        }), `Untuk pengguna ${u.username}. Sesi aktif pengguna akan diakhiri.`),
+      ),
+      h("div", { class: "full" }, err),
+    );
+
+    const m = modal({
+      title: `Reset password — ${u.username}`,
+      body: form,
+      actions: [
+        { label: "Batal", class: "ghost" },
+        { label: "Reset password", class: "primary", onClick: async (e) => {
+          const btn = e.currentTarget;
+          if (!form.checkValidity()) { form.reportValidity(); return false; }
+          err.hidden = true;
+          const label = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "Memproses…";
+          try {
+            const d = formData(form);
+            await api.post(`/api/users/${u.id}/password`, { password: d.password });
+            toast(`Password ${u.username} direset`, "ok");
+            return true;
+          } catch (ex) {
+            err.textContent = ex.message;
+            err.hidden = false;
+            return false;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+          }
+        } },
+      ],
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      m.box.querySelector(".modal-foot .btn.primary")?.click();
+    });
+  }
+
+  async function deleteUser(u) {
+    const ok = await confirmDialog(
+      `Hapus pengguna “${u.username}”? Sesi aktifnya akan diakhiri dan tindakan ini tidak bisa dibatalkan.`,
+      { title: "Hapus pengguna" },
+    );
+    if (!ok) return;
+    try {
+      await api.del(`/api/users/${u.id}`);
+      toast("Pengguna dihapus", "ok");
+      await loadUsers();
+    } catch (ex) {
+      toast(ex.message, "err");
+    }
+  }
+
+  function renderUsers(users) {
+    usersBody.replaceChildren(table({
+      columns: [
+        { label: "Username", render: (u) => h("span", { class: "mono" }, u.username) },
+        { label: "Nama", render: (u) => u.name || "—" },
+        { label: "Role", render: (u) => h("span", { class: "chip" }, roleLabel(u.role)) },
+        { label: "Status", render: (u) => (u.active ? badge("active", "Aktif") : badge("retired", "Nonaktif")) },
+        { label: "Login terakhir", render: (u) => h("span", { class: "tiny" }, fmtDT(u.last_login_at ?? u.last_login)) },
+        { label: "", cls: "num", render: (u) => {
+          const self = u.id === state.user.id;
+          return h("div", { class: "row-actions" },
+            h("button", { class: "icon-btn", type: "button", title: "Edit pengguna", "aria-label": `Edit ${u.username}`, onclick: () => openEditUser(u) }, icon("edit")),
+            h("button", { class: "icon-btn", type: "button", title: "Reset password", "aria-label": `Reset password ${u.username}`, onclick: () => openResetPassword(u) }, icon("refresh")),
+            h("button", {
+              class: "icon-btn", type: "button",
+              title: self ? "Tidak bisa menghapus akun sendiri" : "Hapus pengguna",
+              "aria-label": `Hapus ${u.username}`,
+              disabled: self,
+              onclick: () => { if (!self) deleteUser(u); },
+            }, icon("trash")),
+          );
+        } },
+      ],
+      rows: users,
+      empty: "Belum ada pengguna.",
+    }));
+  }
+
+  async function loadUsers() {
+    usersBody.replaceChildren(h("div", { class: "loading" }, "Memuat pengguna"));
+    try {
+      const d = await api.get("/api/users");
+      renderUsers(Array.isArray(d.users) ? d.users : []);
+    } catch (ex) {
+      usersBody.replaceChildren(errorBox(ex.status === 403
+        ? "Anda tidak memiliki akses untuk mengelola pengguna."
+        : ex.message));
+    }
+  }
+
+  const usersCard = h("div", { class: "card pad-0" },
+    h("div", { class: "card-head", style: { padding: "16px 18px 12px", margin: 0 } },
+      h("h3", {}, "Pengguna"),
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary sm", type: "button", onclick: openCreateUser }, icon("plus"), "Tambah user"),
+        h("button", { class: "btn sm ghost", type: "button", onclick: loadUsers }, icon("refresh"), "Muat ulang"),
+      ),
+    ),
+    usersBody,
+  );
+
+  /* ── Password sendiri ─────────────────────────────────────────────────── */
+  const pwErr = h("div", { class: "error-box", hidden: true });
+  const pwForm = h("form", { class: "form-grid", novalidate: true },
+    h("div", { class: "full" },
+      field("Password saat ini", h("input", {
+        name: "current_password", type: "password", required: true, autocomplete: "current-password",
+      })),
+    ),
+    h("div", { class: "full" },
+      field("Password baru", h("input", {
+        name: "new_password", type: "password", required: true, minlength: 8,
+        autocomplete: "new-password", placeholder: "Minimal 8 karakter",
+      })),
+    ),
+    h("div", { class: "full" }, pwErr),
+    h("div", { class: "form-actions full" },
+      h("button", { class: "btn primary", type: "submit" }, "Ubah password"),
+    ),
+  );
+  pwForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pwForm.checkValidity()) { pwForm.reportValidity(); return; }
+    const btn = pwForm.querySelector('button[type="submit"]');
+    if (btn.disabled) return;
+    pwErr.hidden = true;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Menyimpan…";
+    try {
+      const d = formData(pwForm);
+      await api.post("/api/auth/password", {
+        current_password: d.current_password,
+        new_password: d.new_password,
+      });
+      pwForm.reset();
+      toast("Password berhasil diubah", "ok");
+    } catch (ex) {
+      pwErr.textContent = ex.message;
+      pwErr.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  });
+
+  const pwCard = h("div", { class: "card narrow" },
+    h("div", { class: "card-head" }, h("h3", {}, "Password saya")),
+    h("p", { class: "tiny", style: { marginBottom: "14px" } },
+      `Masuk sebagai ${state.user.username}. Gunakan minimal 8 karakter.`),
+    pwForm,
+  );
+
+  el.append(
+    h("div", { class: "settings-stack" },
+      h("div", { class: "settings-grid" }, orgCard, intCard),
+      usersCard,
+      pwCard,
+    ),
+  );
+
+  loadUsers();
 }

@@ -1,4 +1,4 @@
-# Arsitektur — Tristan Core Management
+# Arsitektur — Alinea Core (Powered by Tristan)
 
 ## Stack
 

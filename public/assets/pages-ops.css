@@ -1,1 +1,224 @@
-/* style khusus halaman — aman untuk ditambah agen */
+/* =========================================================
+   Halaman operasional — Dashboard & Backbone
+   ========================================================= */
+
+/* ── Kerangka umum ─────────────────────────────────────────────────────── */
+.ops-dash { gap: 16px; }
+.ops-banner { margin-bottom: 4px; }
+.ops-panel { min-height: 180px; }
+
+/* ── Skeleton ──────────────────────────────────────────────────────────── */
+.ops-skeleton {
+  display: flex; flex-direction: column; gap: 11px; justify-content: center;
+  min-height: 104px;
+}
+.sk-line {
+  height: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, rgba(148,163,184,.07), rgba(148,163,184,.18), rgba(148,163,184,.07));
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.35s linear infinite;
+}
+.sk-line.w40 { width: 40%; }
+.sk-line.w55 { width: 55%; }
+.sk-line.w60 { width: 60%; }
+.sk-line.w70 { width: 70%; }
+.sk-line.w80 { width: 80%; }
+@keyframes sk-shimmer { to { background-position: -200% 0; } }
+
+/* ── Stat & kapasitas ──────────────────────────────────────────────────── */
+.ops-stat-bar { margin-top: 12px; }
+.ops-dash .stat .value { font-size: clamp(1.2rem, 2.1vw, 1.75rem); }
+.ops-meter + .ops-meter { margin-top: 14px; }
+.ops-meter-head { font-size: .84rem; margin-bottom: 7px; }
+.ops-meter-head > span:first-child { color: var(--muted); }
+.ops-meters { gap: 0; }
+.ops-util { display: flex; align-items: center; gap: 8px; }
+.ops-util .progress { flex: 1; min-width: 48px; }
+.ops-top-table td { vertical-align: middle; }
+
+/* ── Kesehatan / status backbone ───────────────────────────────────────── */
+.ops-health,
+.ops-status-banner {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.ops-status-banner { margin-bottom: 12px; }
+.ops-status-banner.ok { border-color: rgba(52, 245, 197, .22); }
+.ops-status-banner.warn { border-color: rgba(251, 191, 36, .3); }
+.ops-status-banner.err { border-color: rgba(251, 113, 133, .35); }
+.ops-status-banner.idle { border-color: var(--line); }
+.ops-health.ops-health-warn { border-color: rgba(251, 191, 36, .28); }
+.ops-health.ops-health-idle { border-color: var(--line); }
+.ops-health-main,
+.ops-status-main {
+  display: flex; align-items: center; gap: 12px;
+  flex: 1; min-width: 220px;
+}
+.ops-health-main > svg { width: 22px; height: 22px; color: var(--cyan); flex: 0 0 auto; }
+.ops-health-main strong,
+.ops-status-main strong { font-size: .9rem; display: block; }
+.ops-status-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto;
+  background: currentColor; color: var(--muted-2);
+  box-shadow: 0 0 0 4px rgba(107, 125, 153, .16);
+}
+.ops-status-dot.ok { color: var(--mint); box-shadow: 0 0 0 4px rgba(52, 245, 197, .14), 0 0 16px rgba(52, 245, 197, .45); }
+.ops-status-dot.warn { color: var(--amber); box-shadow: 0 0 0 4px rgba(251, 191, 36, .14); }
+.ops-status-dot.err { color: var(--red); box-shadow: 0 0 0 4px rgba(251, 113, 133, .16); }
+.ops-health-counts { display: flex; gap: 8px; flex-wrap: wrap; }
+.ops-count {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 99px; font-size: .74rem; font-weight: 600;
+  color: var(--muted); background: rgba(148, 163, 184, .07);
+  border: 1px solid var(--line);
+}
+.ops-count i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ops-count.up { color: var(--mint); background: rgba(52, 245, 197, .08); border-color: rgba(52, 245, 197, .22); }
+.ops-count.down { color: var(--red); background: rgba(251, 113, 133, .08); border-color: rgba(251, 113, 133, .24); }
+.ops-count.unknown { color: var(--muted-2); }
+.ops-chip-warn { color: var(--amber); border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .08); }
+
+/* ── Aktivitas ─────────────────────────────────────────────────────────── */
+.ops-event-list { display: flex; flex-direction: column; }
+.ops-event {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 9px 0; font-size: .83rem;
+  border-bottom: 1px solid rgba(148, 163, 184, .07);
+}
+.ops-event:last-child { border-bottom: 0; }
+.ops-event-level { flex: 0 0 auto; text-transform: uppercase; letter-spacing: .04em; }
+.ops-event-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ops-event-time { white-space: nowrap; padding-top: 2px; }
+
+/* ── Akses cepat ───────────────────────────────────────────────────────── */
+.ops-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ops-quick-link {
+  display: flex; align-items: center; gap: 11px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(148, 163, 184, .035); color: var(--text);
+  transition: .16s var(--ease);
+}
+.ops-quick-link:hover {
+  border-color: rgba(34, 211, 238, .35);
+  background: rgba(34, 211, 238, .06);
+  transform: translateY(-1px);
+}
+.ops-quick-icon {
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+  display: grid; place-items: center;
+  background: rgba(34, 211, 238, .1); color: var(--cyan);
+}
+.ops-quick-icon svg { width: 18px; height: 18px; }
+.ops-quick-link strong { display: block; font-size: .84rem; }
+.ops-quick-link small { display: block; line-height: 1.35; }
+
+/* ── Toolbar tab & pencarian ───────────────────────────────────────────── */
+.ops-toolbar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 14px; border-bottom: 1px solid var(--line);
+}
+.ops-toolbar .actions { margin-left: auto; display: flex; gap: 8px; }
+.ops-search { position: relative; flex: 1; min-width: 190px; max-width: 380px; }
+.ops-search input { padding-left: 32px; }
+.ops-search svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  width: 15px; height: 15px; color: var(--muted-2);
+  pointer-events: none;
+}
+.ops-tab-card { overflow: hidden; }
+
+/* ── Tabel: aksi & kolom khusus ────────────────────────────────────────── */
+.row-actions { display: flex; gap: 2px; justify-content: flex-end; }
+.icon-btn.danger-icon:hover { color: var(--red); border-color: rgba(251, 113, 133, .4); }
+.ops-az { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: .8rem; }
+.ops-az small { font-size: .7rem; color: var(--muted-2); }
+.ops-arrow { color: var(--muted-2); }
+
+/* ── Chip live perangkat ───────────────────────────────────────────────── */
+.ops-live {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 99px;
+  font-size: .68rem; font-weight: 600; border: 1px solid transparent;
+  text-transform: lowercase;
+}
+.ops-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ops-live.up { color: var(--mint); background: rgba(52, 245, 197, .09); border-color: rgba(52, 245, 197, .22); }
+.ops-live.down { color: var(--red); background: rgba(251, 113, 133, .1); border-color: rgba(251, 113, 133, .26); }
+.ops-live.unknown { color: var(--muted-2); background: rgba(107, 125, 153, .1); border-color: rgba(107, 125, 153, .22); }
+
+/* ── Badge tambahan level event ────────────────────────────────────────── */
+.badge.error { color: var(--red); background: rgba(251, 113, 133, .1); border-color: rgba(251, 113, 133, .28); }
+.badge.warn { color: var(--amber); background: rgba(251, 191, 36, .09); border-color: rgba(251, 191, 36, .24); }
+
+/* ── Responsif ─────────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .ops-quick { grid-template-columns: 1fr; }
+  .ops-search { max-width: none; }
+  .ops-health-counts { width: 100%; }
+}
+
+/* ── Laporan: ringkasan & utilisasi ────────────────────────────────────── */
+.report-summary .stat .value { font-variant-numeric: tabular-nums; }
+.report-summary .loading { min-height: 90px; }
+.util { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.util-bar {
+  flex: 1 1 auto; min-width: 56px; height: 6px; border-radius: 99px;
+  background: rgba(148, 163, 184, .14); overflow: hidden;
+}
+.util-bar > i { display: block; height: 100%; border-radius: inherit; transition: width .3s var(--ease); }
+.util-bar.green > i { background: linear-gradient(90deg, #34d399, #34f5c5); }
+.util-bar.amber > i { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+.util-bar.red   > i { background: linear-gradient(90deg, #fb7185, #ef4444); }
+.util-pct {
+  font-size: .74rem; color: var(--muted); min-width: 46px;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.report-tabs-card .tabs { padding: 0 18px; margin-bottom: 0; }
+.report-tabs-card .tabs + div { padding-top: 4px; }
+.report-note { padding: 10px 18px 14px; }
+
+/* ── Laporan: analisis dampak ──────────────────────────────────────────── */
+.impact-form { display: grid; gap: 12px; }
+.impact-entities { display: grid; gap: 10px; }
+.impact-result { margin-top: 16px; }
+.impact-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.impact-head strong { font-size: 1rem; }
+.impact-form .btn { width: 100%; }
+
+/* ── Laporan: export CSV ───────────────────────────────────────────────── */
+.export-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Audit log ─────────────────────────────────────────────────────────── */
+.search-field { position: relative; }
+.search-field input { padding-left: 32px; }
+.search-field > svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  width: 15px; height: 15px; color: var(--muted-2); pointer-events: none;
+}
+.audit-json summary { cursor: pointer; color: var(--cyan); font-size: .76rem; }
+.audit-json summary:hover { text-decoration: underline; }
+.audit-json pre {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 8px;
+  background: rgba(4, 8, 16, .72); border: 1px solid var(--line);
+  max-width: 460px; max-height: 260px; overflow: auto;
+  font-family: var(--mono); font-size: .72rem; color: var(--muted);
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* ── Pengaturan ────────────────────────────────────────────────────────── */
+.settings-stack { display: flex; flex-direction: column; gap: 16px; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.field-top > label { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted-2); }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--text); }
+.check-row input { width: auto; }
+.card.narrow { max-width: 560px; }
+
+@media (max-width: 900px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .util { min-width: 96px; }
+  .audit-json pre { max-width: 68vw; }
+  .impact-form .btn { width: 100%; }
+}
+.card-head .actions .search-field { width: min(340px, 56vw); }

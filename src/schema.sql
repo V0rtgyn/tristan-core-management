@@ -1,4 +1,4 @@
--- Tristan Core Management — skema SQLite
+-- Alinea Core Management (Powered by Tristan) — skema SQLite
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 

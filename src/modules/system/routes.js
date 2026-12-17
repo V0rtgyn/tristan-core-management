@@ -4,7 +4,7 @@ import { audit } from "../../audit.js";
 import { FIBER_COLORS, COLOR_HEX, COLOR_LABEL } from "../../colors.js";
 
 const DEFAULTS = {
-  org_name: process.env.ORG_NAME || "Tristan Core",
+  org_name: process.env.ORG_NAME || "Alinea Core",
   org_tagline: process.env.ORG_TAGLINE || "Core Fiber & Backbone Management",
   prometheus_url: process.env.PROMETHEUS_URL || "",
   rlradius_base: process.env.RLRADIUS_BASE || "",

@@ -1,4 +1,6 @@
-# Tristan Core Management
+# Alinea Core
+
+**Alinea Core** — sistem manajemen core fiber optic & backbone untuk ISP, dipersembahkan oleh **Tristan** (Alinea Network).
 
 Sistem pengelolaan **core fiber optic** dan **backbone** untuk ISP. Mencatat topologi
 sampai level helai/core, splice, port ODP, dan pelanggan — lalu menelusuri jalur dari
@@ -50,7 +52,13 @@ tests/                 bun test
 data/                  SQLite (gitignored)
 ```
 
-Dokumentasi: [Spesifikasi](docs/SPEC.md) · [Arsitektur](docs/ARCHITECTURE.md) · [API](docs/API.md).
+Dokumentasi: [Spesifikasi](docs/SPEC.md) · [Arsitektur](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Deployment](docs/DEPLOY.md).
+
+## Uji
+
+```bash
+bun test              # 56 tes: inventaris, konektivitas, laporan, backbone, smoke
+```
 
 ## Endpoint penting
 
@@ -64,6 +72,12 @@ GET  /api/backbone/status  GET /api/search?q=ODP
 ```
 
 ## Deploy
+
+Produksi berjalan di CT 166 Proxmox (`vps4-sma`) dengan domain
+**https://core.alineanetwork.id** lewat Cloudflare Tunnel. Detail lengkap,
+termasuk perintah update dan backup, ada di [docs/DEPLOY.md](docs/DEPLOY.md).
+
+Untuk server sendiri:
 
 ```ini
 # /etc/systemd/system/tristan-core.service

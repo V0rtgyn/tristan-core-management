@@ -49,12 +49,21 @@ const PAGES = {
   "/settings": [settings, "Pengaturan"],
 };
 
+// Detail route memakai modul halaman yang sama.
+const DETAIL_ROUTES = {
+  "/cables/:id": cables,
+  "/nodes/:id": nodes,
+};
+
+for (const [path, page] of Object.entries(PAGES)) router.register(path, page[0]);
+for (const [path, handler] of Object.entries(DETAIL_ROUTES)) router.register(path, handler);
+
 const appEl = document.getElementById("app");
 
 function basePath(path) { return "/" + path.split("/").filter(Boolean)[0]; }
 
 function renderLogin(message) {
-  document.title = "Masuk — Tristan Core";
+  document.title = "Masuk — Alinea Core";
   clear(appEl);
   const err = h("div", { class: "error-box", hidden: !message }, message || "");
   const form = h("form", { class: "stack", novalidate: true },
@@ -97,12 +106,13 @@ function renderLogin(message) {
       h("div", { class: "auth-card" },
         h("div", { class: "auth-logo" },
           h("img", { src: "/assets/favicon.svg", alt: "" }),
-          h("div", {}, h("strong", {}, "Tristan Core"), h("span", {}, "Fiber & Backbone Ops")),
+          h("div", {}, h("strong", {}, "Alinea Core"), h("span", {}, "Fiber & Backbone Ops")),
         ),
         h("h1", {}, "Masuk ke console"),
         h("p", { class: "sub" }, "Kelola core fiber, splice, ODP, dan backbone dalam satu sumber data."),
         form,
         h("div", { class: "auth-foot" }, "Akses terbatas — aktivitas dicatat dalam audit log."),
+        h("div", { class: "auth-copy" }, "© " + new Date().getFullYear() + " Alinea Core · Powered by ", h("span", { class: "font-airstrip" }, "Tristan")),
       ),
     ),
   );
@@ -128,7 +138,7 @@ function renderShell() {
   const sidebar = h("aside", { class: "sidebar", id: "sidebar" },
     h("div", { class: "brand" },
       h("img", { src: "/assets/favicon.svg", alt: "" }),
-      h("div", {}, h("strong", {}, state.meta?.org?.name || "Tristan Core"), h("small", {}, "Core Management")),
+      h("div", {}, h("strong", {}, state.meta?.org?.name || "Alinea Core"), h("small", {}, "Core Management")),
     ),
     nav,
     h("div", { class: "sidebar-foot" },
@@ -137,6 +147,7 @@ function renderShell() {
         h("div", { class: "who" }, h("strong", {}, state.user.name), h("span", {}, state.user.role)),
         h("button", { class: "icon-btn", title: "Keluar", onclick: logout }, icon("logout")),
       ),
+      h("div", { class: "sidebar-copy" }, "© " + new Date().getFullYear() + " Alinea Core · Powered by ", h("span", { class: "font-airstrip" }, "Tristan")),
     ),
   );
 
@@ -176,7 +187,11 @@ function renderShell() {
   );
 
   const main = h("main", { class: "content", id: "main" });
-  appEl.append(h("div", { class: "app-shell" }, sidebar, h("div", { class: "main" }, topbar, main)));
+  const footer = h("footer", { class: "app-footer" },
+    h("span", {}, "© " + new Date().getFullYear() + " Alinea Core — Alinea Network. Seluruh hak dilindungi."),
+    h("span", {}, "Powered by ", h("span", { class: "font-airstrip" }, "Tristan")),
+  );
+  appEl.append(h("div", { class: "app-shell" }, sidebar, h("div", { class: "main" }, topbar, main, footer)));
 
   document.querySelectorAll(".nav-item").forEach((a) => a.addEventListener("click", () => sidebar.classList.remove("open")));
 
@@ -184,8 +199,8 @@ function renderShell() {
   router.start((hit) => {
     const base = basePath(hit.path);
     const page = PAGES[base];
-    const title = page ? page[1] : "Tristan Core";
-    document.title = `${title} — Tristan Core`;
+    const title = page ? page[1] : "Alinea Core";
+    document.title = `${title} — Alinea Core`;
     const t = document.getElementById("page-title");
     if (t) t.textContent = title;
     markActive();

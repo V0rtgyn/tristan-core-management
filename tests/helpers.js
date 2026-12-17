@@ -5,10 +5,19 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
 
+// Minta port bebas dari OS agar beberapa file test bisa berjalan berurutan
+// tanpa bertabrakan dengan sisa proses sebelumnya.
+async function freePort() {
+  const srv = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("ok") });
+  const port = srv.port;
+  srv.stop(true);
+  return port;
+}
+
 export async function startServer() {
   const dir = mkdtempSync(join(tmpdir(), "tcm-test-"));
   const dbPath = join(dir, "test.db");
-  const port = 9100 + Math.floor(Math.random() * 800);
+  const port = await freePort();
   const env = {
     ...process.env,
     DB_PATH: dbPath,
@@ -36,7 +45,9 @@ export async function startServer() {
   }
   if (!up) {
     proc.kill();
-    throw new Error("server tidak siap");
+    let err = "";
+    try { err = await new Response(proc.stderr).text(); } catch {}
+    throw new Error("server tidak siap di port " + port + (err ? ": " + err.slice(-400) : ""));
   }
 
   let cookie = "";

@@ -135,5 +135,5 @@ const server = serve({
   },
 });
 
-console.log(`▲ Tristan Core Management — http://${HOST}:${PORT}`);
+console.log(`▲ Alinea Core — Powered by Tristan — http://${HOST}:${PORT}`);
 console.log(`  db: ${process.env.DB_PATH || "./data/app.db"} | routes: ${routes.length}`);

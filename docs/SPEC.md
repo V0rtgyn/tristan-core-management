@@ -1,4 +1,4 @@
-# Spesifikasi Produk — Tristan Core Management
+# Spesifikasi Produk — Alinea Core (Powered by Tristan)
 
 Sistem operasi jaringan untuk ISP: mengelola **core/helai fiber optic** sampai level
 splice dan port, sekaligus inventaris **backbone** (perangkat, sirkuit, prefix, BGP),

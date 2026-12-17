@@ -1,5 +1,5 @@
 /* =========================================================
-   Tristan Core — dark neon ops UI
+   Alinea Core — dark neon ops UI
    ========================================================= */
 :root {
   --bg: #05070d;
@@ -316,3 +316,46 @@ table.table { width: 100%; border-collapse: collapse; font-size: .84rem; }
   .search-wrap { width: 150px; }
 }
 .menu-toggle { display: none; }
+
+/* ── Brand: Alinea Core / Tristan ───────────────────────────────────────── */
+@font-face {
+  font-family: "Airstrip Four";
+  src: url("/assets/fonts/airstrip.woff2") format("woff2"),
+       url("/assets/fonts/airstrip.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-airstrip {
+  font-family: "Airstrip Four", "Airstrip", sans-serif;
+  letter-spacing: .04em;
+  font-weight: 400;
+}
+
+.content { flex: 1 0 auto; }
+
+.sidebar-copy,
+.auth-copy {
+  margin-top: 10px;
+  font-size: .68rem;
+  line-height: 1.5;
+  color: var(--muted-2);
+  text-align: center;
+}
+.sidebar-copy .font-airstrip,
+.auth-copy .font-airstrip { color: var(--muted); font-size: .9em; }
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 24px 22px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  color: var(--muted-2);
+  font-size: .72rem;
+}
+.app-footer .font-airstrip { color: var(--muted); font-size: 1.05em; }

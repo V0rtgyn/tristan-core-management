@@ -217,6 +217,25 @@
   .sp-toolbar .sp-select { flex: 1 1 160px; max-width: none; }
 }
 
+/* ── Layar penuh ──────────────────────────────────────────────────────── */
+.map-page:fullscreen,
+.map-page.map-fs {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+.map-page:fullscreen #map,
+.map-page.map-fs #map { height: 100%; min-height: 0; }
+.map-page.map-fs { position: fixed; inset: 0; z-index: 1200; background: var(--bg); }
+.map-fs-btn[aria-pressed="true"] {
+  color: #04121a;
+  background: var(--grad);
+}
+.map-page:fullscreen .map-tools,
+.map-page.map-fs .map-tools { top: 14px; right: 14px; }
+
 /* ── Pemilih peta dasar ───────────────────────────────────────────────── */
 .map-basemap {
   position: absolute;

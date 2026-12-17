@@ -112,7 +112,8 @@ Taruh di belakang reverse proxy (Nginx/Cloudflare Tunnel) dengan HTTPS, lalu set
   aplikasi dengan HTTP Range) untuk layer gelap tanpa kuota, plus MapTiler
   (opsional) untuk layer satelit/jalan. Atur di **Pengaturan → Peta dasar**.
   Tile MapTiler diproksi dan di-cache di server, jadi kunci tidak sampai ke
-  browser dan kuota hemat.
+  browser dan kuota hemat. Tombol **layar penuh** di peta membesar ke seluruh
+  layar (fallback pseudo-fullscreen untuk browser yang memblokir Fullscreen API).
 - **GenieACS** — belum diaktifkan; lihat `GENIEACS_URL` di `.env.example`.
 
 ## Lisensi

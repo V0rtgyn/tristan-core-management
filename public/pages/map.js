@@ -339,10 +339,75 @@ export default async function render(el) {
   }
 
   /* ── Kontrol kanan ────────────────────────────────────────────────────── */
+  /* ── Layar penuh ──────────────────────────────────────────────────────── */
+  const fsBtn = h("button", {
+    class: "btn sm map-fs-btn", type: "button",
+    title: "Layar penuh", "aria-label": "Layar penuh", "aria-pressed": "false",
+  }, icon("expand"));
+
+  const fullscreenAvailable = !!(
+    document.fullscreenEnabled !== false &&
+    (shell.requestFullscreen || shell.webkitRequestFullscreen)
+  );
+
+  const isFullscreen = () =>
+    document.fullscreenElement === shell || shell.classList.contains("map-fs");
+
+  const syncFullscreen = () => {
+    const on = isFullscreen();
+    fsBtn.setAttribute("aria-pressed", String(on));
+    fsBtn.replaceChildren(icon(on ? "collapse" : "expand"));
+    const text = on ? "Keluar layar penuh" : "Layar penuh";
+    fsBtn.title = text;
+    fsBtn.setAttribute("aria-label", text);
+    // Ukur ulang peta setelah transisi layar penuh selesai.
+    setTimeout(() => map.invalidateSize(), 120);
+    setTimeout(() => map.invalidateSize(), 450);
+  };
+
+  const onFsKey = (e) => {
+    if (e.key === "Escape" && shell.classList.contains("map-fs")) {
+      shell.classList.remove("map-fs");
+      document.removeEventListener("keydown", onFsKey);
+      syncFullscreen();
+    }
+  };
+
+  async function toggleFullscreen() {
+    if (isFullscreen()) {
+      if (document.fullscreenElement) await document.exitFullscreen?.();
+      shell.classList.remove("map-fs");
+      document.removeEventListener("keydown", onFsKey);
+      syncFullscreen();
+      return;
+    }
+    if (fullscreenAvailable) {
+      try {
+        const req = shell.requestFullscreen || shell.webkitRequestFullscreen;
+        await req.call(shell, { navigationUI: "hide" });
+        syncFullscreen();
+        return;
+      } catch { /* jatuh ke mode pseudo-fullscreen */ }
+    }
+    shell.classList.add("map-fs");
+    document.addEventListener("keydown", onFsKey);
+    syncFullscreen();
+  }
+
+  fsBtn.addEventListener("click", toggleFullscreen);
+  const fsAbort = new AbortController();
+  const onFsChange = () => {
+    if (!shell.isConnected) { fsAbort.abort(); return; }
+    syncFullscreen();
+  };
+  document.addEventListener("fullscreenchange", onFsChange, { signal: fsAbort.signal });
+  document.addEventListener("webkitfullscreenchange", onFsChange, { signal: fsAbort.signal });
+
   const tools = h("div", { class: "map-tools" },
     h("button", { class: "btn sm", type: "button", title: "Perbesar", "aria-label": "Perbesar", onclick: () => map.zoomIn() }, "+"),
     h("button", { class: "btn sm", type: "button", title: "Perkecil", "aria-label": "Perkecil", onclick: () => map.zoomOut() }, "−"),
     h("button", { class: "btn sm", type: "button", title: "Fit ke seluruh jaringan", onclick: () => fitAll() }, "Fit jaringan"),
+    fsBtn,
   );
   shell.append(tools);
 

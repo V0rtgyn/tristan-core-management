@@ -45,6 +45,8 @@ const ICONS = {
   trash: "M9 3h6l1 2h4v2H4V5h4l1-2ZM6 8h12l-1 13H7L6 8Z",
   refresh: "M12 4a8 8 0 1 1-7.5 10.6l1.9-.6A6 6 0 1 0 12 6V9L7 5l5-4v3Z",
   external: "M14 4h6v6h-2V7.4l-8.3 8.3-1.4-1.4L16.6 6H14V4ZM5 6h6v2H7v9h9v-4h2v6H5V6Z",
+  expand: "M4 9V4h5v2H6v3H4Zm11-5h5v5h-2V6h-3V4ZM4 15h2v3h3v2H4v-5Zm14 0h2v5h-5v-2h3v-3Z",
+  collapse: "M9 4h2v5H6V7h3V4Zm4 0h2v3h3v2h-5V4ZM6 15h5v5H9v-3H6v-2Zm7 0h5v2h-3v3h-2v-5Z",
 };
 
 export function icon(name, cls = "") {

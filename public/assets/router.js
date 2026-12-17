@@ -13,8 +13,15 @@ export function register(path, handler, meta = {}) {
 }
 
 export function current() {
-  const hash = location.hash.replace(/^#/, "") || "/dashboard";
-  return hash.startsWith("/") ? hash : "/" + hash;
+  const raw = location.hash.replace(/^#/, "") || "/dashboard";
+  const path = raw.split("?")[0];
+  return path.startsWith("/") ? path : "/" + path;
+}
+
+export function query() {
+  const raw = location.hash.replace(/^#/, "");
+  const i = raw.indexOf("?");
+  return Object.fromEntries(new URLSearchParams(i >= 0 ? raw.slice(i + 1) : ""));
 }
 
 export function navigate(path, replace = false) {
@@ -40,6 +47,7 @@ export async function resolve() {
     return;
   }
   onRoute?.(hit);
+  hit.query = query();
   await hit.route.handler(document.getElementById("main"), hit.params, hit);
 }
 

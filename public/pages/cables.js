@@ -176,7 +176,7 @@ async function renderList(el, hit) {
   statusSel.addEventListener("change", () => { status = statusSel.value; offset = 0; load(); });
 
   async function load() {
-    tableHost.replaceChildren(h("div", { class: "loading" }, "Memuat kabel"));
+    loading(tableHost, "Memuat kabel");
     pagerHost.replaceChildren();
     try {
       const data = await api.get("/api/cables", { q, type, status, limit: PAGE_LIMIT, offset });
@@ -402,7 +402,7 @@ function openCoreModal(core, cable, onSaved) {
 /* ── Detail kabel ──────────────────────────────────────────────────────── */
 
 async function renderDetail(el, id) {
-  el.replaceChildren(h("div", { class: "loading" }, "Memuat detail kabel"));
+  loading(el, "Memuat detail kabel");
   let data;
   try {
     data = await api.get(`/api/cables/${encodeURIComponent(id)}`);

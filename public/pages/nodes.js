@@ -216,7 +216,7 @@ async function renderList(el, hit) {
   statusSel.addEventListener("change", () => { status = statusSel.value; offset = 0; load(); });
 
   async function load() {
-    tableHost.replaceChildren(h("div", { class: "loading" }, "Memuat node"));
+    loading(tableHost, "Memuat node");
     pagerHost.replaceChildren();
     try {
       const [data, allNodes] = await Promise.all([
@@ -365,7 +365,7 @@ async function openNodeForm(node, onSaved) {
 /* ── Detail node ──────────────────────────────────────────────────────── */
 
 async function renderDetail(el, id, activeTab = "port") {
-  el.replaceChildren(h("div", { class: "loading" }, "Memuat detail node"));
+  loading(el, "Memuat detail node");
   let data;
   let splitterList = null;
   try {

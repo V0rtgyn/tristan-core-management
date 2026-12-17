@@ -5,3 +5,4 @@ data/*.sqlite
 .env
 .DS_Store
 *.log
+data/map/

@@ -189,6 +189,21 @@ di ujung core tanpa sambungan.
 `summary.counts`: `{nodes,cables,cores,customers,devices,circuits}`.
 `capacity`: `{core_total,core_used,core_spare,odp_ports_total,odp_ports_used,splitters}`.
 
+## Peta dasar
+
+| Method | Path | Role | Keterangan |
+|---|---|---|---|
+| GET | `/map/config` | user | `{pmtiles:{available,url,size,attribution}, maptiler:{key,maps,attribution}\|null}` |
+| GET | `/map/status` | admin | `{path,available,size,maptiler_key_set}` |
+| GET | `/map/basemap.pmtiles` | user | Berkas PMTiles; mendukung **HTTP Range** (206/416) |
+
+- Klien memakai PMTiles JS + Protomaps Leaflet (di-vendor di `public/vendor/`), tanpa CDN.
+- PMTiles disajikan dari berkas di server (default `data/map/indonesia.pmtiles`),
+  sehingga tidak ada kuota tile dan tetap berjalan saat internet terbatas.
+- Kunci MapTiler hanya dikirim lewat `/map/config` ke pengguna yang sudah login;
+  di dashboard MapTiler batasi kunci ke domain `core.alineanetwork.id`.
+- Bila berkas atau kunci belum ada, frontend otomatis memakai CARTO/OSM.
+
 ## RLRadius (sinkron pelanggan)
 
 RLRadius tidak punya endpoint daftar pelanggan; API-nya portal per pelanggan

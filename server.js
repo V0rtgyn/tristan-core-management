@@ -6,6 +6,7 @@ import { json, readJson, HttpError, clientIp } from "./src/http.js";
 import { currentUser, requireRole } from "./src/auth.js";
 import { authRoutes } from "./src/modules/auth/routes.js";
 import { systemRoutes } from "./src/modules/system/routes.js";
+import { mapRoutes } from "./src/modules/system/map.js";
 import { plantRoutes } from "./src/modules/plant/index.js";
 import { backboneRoutesList } from "./src/modules/backbone/index.js";
 
@@ -16,14 +17,16 @@ const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_DIR = new URL("./public/", import.meta.url).pathname;
 const MAX_BODY = 4 * 1024 * 1024;
 
-const routes = compile([...authRoutes, ...systemRoutes, ...plantRoutes, ...backboneRoutesList]);
+const routes = compile([
+  ...authRoutes, ...systemRoutes, ...mapRoutes, ...plantRoutes, ...backboneRoutesList,
+]);
 
 const CSP = [
   "default-src 'self'",
-  "img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com",
+  "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://api.maptiler.com",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.maptiler.com",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

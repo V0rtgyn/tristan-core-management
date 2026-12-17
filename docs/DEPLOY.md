@@ -85,6 +85,39 @@ ssh -i /root/.ssh/id_ed25519_pve root@10.0.32.36 'pct exec 166 -- journalctl -u 
 ssh -i /root/.ssh/id_ed25519_pve root@10.0.32.36 'pct exec 166 -- systemctl status cloudflared --no-pager'
 ```
 
+## Basemap peta (PMTiles + MapTiler)
+
+Peta memakai dua sumber:
+
+1. **PMTiles self-host** (default, "Gelap") — berkas `data/map/indonesia.pmtiles`
+   di CT 166, disajikan aplikasi lewat `/api/map/basemap.pmtiles` dengan HTTP
+   Range. `scripts/deploy.sh` otomatis mengunggah berkas bila ukurannya berbeda
+   dari yang ada di server.
+2. **MapTiler** (opsional, "Satelit"/"Jalan") — cukup isi kunci di
+   **Pengaturan → Peta dasar**. Batasi kunci ke domain `core.alineanetwork.id`
+   pada dashboard MapTiler. Tanpa kunci, tombol layer tersebut tidak muncul.
+
+Membuat ulang berkas PMTiles (di mesin dengan internet baik):
+
+```bash
+# sekali saja: unduh CLI go-pmtiles
+curl -sL -o pmtiles.tar.gz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
+tar -xzf pmtiles.tar.gz
+
+# ambil wilayah Indonesia (bbox lon/lat) sampai zoom 13, ±416 MB
+./pmtiles extract https://build.protomaps.com/20251215.pmtiles \
+  data/map/indonesia.pmtiles --bbox=94,-11.5,141.5,6.5 --maxzoom=13
+```
+
+Catatan:
+
+- Berkas .pmtiles **tidak** masuk git (`.gitignore: data/map/`), tetapi ikut
+  diunggah oleh `deploy.sh`.
+- Aplikasi memasang CSP `img-src`/`connect-src` untuk `api.maptiler.com`; ganti
+  domain itu di `server.js` bila memakai penyedia tile lain.
+- Klien PMTiles/Protomaps di-vendor di `public/vendor/` (tanpa CDN), sehingga
+  peta tetap tampil meski internet keluar terputus.
+
 ## Integrasi RLRadius
 
 Kredensial **tidak** disimpan di `.env` produksi, melainkan di tabel `settings`

@@ -75,7 +75,7 @@ export async function startServer() {
 
   const stop = () => { try { proc.kill(); } catch {} };
 
-  return { base, dbPath, api, login, stop, dir };
+  return { base, dbPath, api, login, stop, dir, cookie: () => cookie };
 }
 
 export async function openDb(dbPath) {

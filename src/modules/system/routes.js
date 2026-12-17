@@ -10,6 +10,8 @@ const DEFAULTS = {
   rlradius_base: process.env.RLRADIUS_BASE || "",
   rlradius_api_key: process.env.RLRADIUS_API_KEY || "",
   rlradius_secret_key: process.env.RLRADIUS_SECRET_KEY || "",
+  map_pmtiles_file: "data/map/indonesia.pmtiles",
+  map_maptiler_key: process.env.MAPTILER_KEY || "",
   support_contact: "",
 };
 
@@ -63,6 +65,9 @@ export const systemRoutes = [
           // Rahasia tidak pernah dikirim ke browser; hanya status terisi.
           rlradius_api_key_set: !!setting("rlradius_api_key"),
           rlradius_secret_key_set: !!setting("rlradius_secret_key"),
+          map_pmtiles_file: setting("map_pmtiles_file"),
+          // Kunci peta dibaca browser lewat /api/map/config, bukan di sini.
+          map_maptiler_key_set: !!setting("map_maptiler_key"),
         },
         integrations: {
           prometheus: !!setting("prometheus_url"),
@@ -70,6 +75,7 @@ export const systemRoutes = [
             setting("rlradius_base") && setting("rlradius_api_key") && setting("rlradius_secret_key")
           ),
           rlradius_base: !!setting("rlradius_base"),
+          maptiler: !!setting("map_maptiler_key"),
         },
       });
     },
@@ -82,8 +88,9 @@ export const systemRoutes = [
       const allowed = [
         "org_name", "org_tagline", "support_contact", "prometheus_url", "rlradius_base",
         "rlradius_api_key", "rlradius_secret_key",
+        "map_pmtiles_file", "map_maptiler_key",
       ];
-      const secret = new Set(["rlradius_api_key", "rlradius_secret_key"]);
+      const secret = new Set(["rlradius_api_key", "rlradius_secret_key", "map_maptiler_key"]);
       const changed = {};
       for (const [k, v] of Object.entries(ctx.body || {})) {
         if (!allowed.includes(k)) throw bad(`Setting tidak dikenal: ${k}`);

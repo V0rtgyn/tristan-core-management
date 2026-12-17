@@ -37,6 +37,23 @@ run_pve "pct push $VMID /tmp/tcm-app.tgz /tmp/tcm-app.tgz && \
     chmod 600 $REMOTE_APP/.env 2>/dev/null; systemctl restart tristan-core' && \
   rm -f /tmp/tcm-app.tgz"
 
+echo "→ memeriksa basemap peta"
+MAP_SRC="${MAP_PMTILES_SRC:-$ROOT_DIR/data/map/indonesia.pmtiles}"
+MAP_DEST="$REMOTE_APP/data/map/indonesia.pmtiles"
+if [[ -f "$MAP_SRC" ]]; then
+  LOCAL_SIZE=$(stat -c %s "$MAP_SRC")
+  REMOTE_SIZE=$(run_pve "pct exec $VMID -- stat -c %s $MAP_DEST 2>/dev/null || echo 0" | tr -d '[:space:]')
+  if [[ "$LOCAL_SIZE" != "$REMOTE_SIZE" ]]; then
+    echo "  mengunggah $(numfmt --to=iec "$LOCAL_SIZE") ke CT $VMID (sekali saja)"
+    scp -i "$PVE_KEY" -o BatchMode=yes "$MAP_SRC" "$PVE_HOST:/tmp/tcm-map.pmtiles" >/dev/null
+    run_pve "pct push $VMID /tmp/tcm-map.pmtiles $MAP_DEST &&       pct exec $VMID -- bash -lc 'chown tristan:tristan $MAP_DEST' &&       rm -f /tmp/tcm-map.pmtiles"
+  else
+    echo "  basemap di server sudah sama, dilewati"
+  fi
+else
+  echo "  tidak ada berkas lokal $MAP_SRC, dilewati"
+fi
+
 echo "→ memeriksa health"
 sleep 2
 run_pve "pct exec $VMID -- curl -fsS http://127.0.0.1:8787/api/health"

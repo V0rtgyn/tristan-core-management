@@ -108,6 +108,9 @@ Taruh di belakang reverse proxy (Nginx/Cloudflare Tunnel) dengan HTTPS, lalu set
   pelanggan lokal lewat `rlradius_id` / nomor HP. Atur URL, API key, dan secret
   key di **Pengaturan → Integrasi**, lalu pakai **Pelanggan → Sinkron RLRadius**
   (pratinjau dulu, baru simpan). Port ODP, ONT, dan catatan lokal tidak diubah.
+- **Peta dasar** — PMTiles self-host (`data/map/indonesia.pmtiles`, disajikan
+  aplikasi dengan HTTP Range) untuk layer gelap tanpa kuota, plus MapTiler
+  (opsional) untuk layer satelit/jalan. Atur di **Pengaturan → Peta dasar**.
 - **GenieACS** — belum diaktifkan; lihat `GENIEACS_URL` di `.env.example`.
 
 ## Lisensi

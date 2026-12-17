@@ -90,10 +90,11 @@ export default async function render(el) {
   let customers = [];
   const failed = [];
 
-  const [nRes, cRes, custRes] = await Promise.allSettled([
+  const [nRes, cRes, custRes, mapCfgRes] = await Promise.allSettled([
     api.get("/api/nodes", { limit: 500 }),
     api.get("/api/cables", { limit: 500 }),
     api.get("/api/customers", { limit: 500 }),
+    api.get("/api/map/config"),
   ]);
   if (nRes.status === "fulfilled") nodes = nRes.value.items || [];
   else failed.push("node");
@@ -153,9 +154,14 @@ export default async function render(el) {
     preferCanvas: true,
   }).setView([-2.5, 118], 5);
 
+  const mapCfg = mapCfgRes.status === "fulfilled" ? mapCfgRes.value : null;
+  const pmCfg = mapCfg?.pmtiles || null;
+  const mtCfg = mapCfg?.maptiler || null;
+
   let tiles = null;
   let usedFallback = false;
-  let osmErrors = 0;
+  let currentBase = "dark";
+  const layerCache = new Map();
   const cartoUrl = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
   const osmUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -164,42 +170,109 @@ export default async function render(el) {
     banner.hidden = false;
   }
 
-  function useOsm(reason) {
-    if (tiles) map.removeLayer(tiles);
-    tiles = L.tileLayer(osmUrl, {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    });
-    tiles.on("tileerror", () => {
-      osmErrors += 1;
-      if (osmErrors >= 2) showBanner("Basemap tidak dapat dimuat — data jaringan tetap ditampilkan.");
-    });
-    tiles.addTo(map);
-    if (reason) showBanner(reason);
-  }
-
-  function initTiles() {
-    tiles = L.tileLayer(cartoUrl, {
+  function cartoLayer() {
+    const layer = L.tileLayer(cartoUrl, {
       subdomains: "abcd",
       maxZoom: 20,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     });
     let errors = 0;
-    tiles.on("tileerror", () => {
+    layer.on("tileerror", () => {
       errors += 1;
       if (!usedFallback && errors >= 2) {
         usedFallback = true;
-        useOsm("Basemap gelap gagal dimuat — beralih ke OpenStreetMap.");
+        showBanner("Basemap CARTO gagal dimuat — beralih ke OpenStreetMap.");
+        setBase("osm", { remember: false });
       }
     });
-    tiles.addTo(map);
+    return layer;
+  }
+
+  function osmLayer() {
+    const layer = L.tileLayer(osmUrl, {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    });
+    let errors = 0;
+    layer.on("tileerror", () => {
+      errors += 1;
+      if (errors >= 2) showBanner("Basemap tidak dapat dimuat — data jaringan tetap ditampilkan.");
+    });
+    return layer;
+  }
+
+  function pmtilesLayer() {
+    const layer = window.protomapsL.leafletLayer({
+      url: pmCfg.url,
+      flavor: "dark",
+      lang: "id",
+      maxZoom: 19,
+      attribution: pmCfg.attribution,
+    });
+    let errors = 0;
+    layer.on("tileerror", () => {
+      errors += 1;
+      if (errors >= 3 && currentBase === "dark") {
+        showBanner("Basemap offline bermasalah — beralih ke CARTO.");
+        setBase("carto", { remember: false });
+      }
+    });
+    return layer;
+  }
+
+  function maptilerLayer(kind) {
+    const template = mtCfg.maps[kind];
+    const layer = L.tileLayer(`${template}?key=${encodeURIComponent(mtCfg.key)}`, {
+      maxZoom: 20,
+      crossOrigin: true,
+      attribution: mtCfg.attribution,
+    });
+    let errors = 0;
+    layer.on("tileerror", () => {
+      errors += 1;
+      if (errors >= 2) {
+        showBanner("Layer MapTiler gagal dimuat — periksa kunci dan kuota, lalu pilih peta gelap.");
+      }
+    });
+    return layer;
+  }
+
+  function buildBase(kind) {
+    if (layerCache.has(kind)) return layerCache.get(kind);
+    let layer;
+    if (kind === "dark") {
+      layer = pmCfg?.available && window.protomapsL ? pmtilesLayer() : cartoLayer();
+    } else if (kind === "satellite" || kind === "streets") {
+      layer = maptilerLayer(kind);
+    } else if (kind === "osm") {
+      layer = osmLayer();
+    } else {
+      layer = cartoLayer();
+    }
+    layerCache.set(kind, layer);
+    return layer;
+  }
+
+  function setBase(kind, { remember = true } = {}) {
+    if (kind === "dark" && pmCfg?.available && !window.protomapsL) kind = "carto";
+    if ((kind === "satellite" || kind === "streets") && !mtCfg) kind = "dark";
+    const next = buildBase(kind);
+    if (tiles && tiles !== next) map.removeLayer(tiles);
+    if (!map.hasLayer(next)) next.addTo(map);
+    tiles = next;
+    currentBase = kind;
+    for (const b of baseButtons) {
+      const on = b.dataset.base === kind || (b.dataset.base === "dark" && kind === "carto");
+      b.setAttribute("aria-pressed", String(on));
+    }
+    if (remember) {
+      try { localStorage.setItem("alinea.map.basemap", kind); } catch { /* mode privat */ }
+    }
   }
 
   if (failed.length) {
     toast(`Sebagian data gagal dimuat: ${failed.join(", ")}`, "err", 6000);
   }
-
-  initTiles();
 
   const nodeLayer = L.layerGroup().addTo(map);
   const cableLayer = L.layerGroup().addTo(map);
@@ -273,6 +346,34 @@ export default async function render(el) {
     h("button", { class: "btn sm", type: "button", title: "Fit ke seluruh jaringan", onclick: () => fitAll() }, "Fit jaringan"),
   );
   shell.append(tools);
+
+  /* ── Pemilih basemap ──────────────────────────────────────────────────── */
+  const baseOptions = [
+    {
+      id: "dark",
+      label: "Gelap",
+      hint: pmCfg?.available ? "PMTiles offline" : "CARTO",
+    },
+    ...(mtCfg ? [{ id: "satellite", label: "Satelit", hint: "MapTiler" }] : []),
+    ...(mtCfg ? [{ id: "streets", label: "Jalan", hint: "MapTiler" }] : []),
+  ];
+  const baseButtons = baseOptions.map((opt) => h("button", {
+    class: "map-base-btn", type: "button", "data-base": opt.id,
+    title: `${opt.label} — ${opt.hint}`, "aria-pressed": "false",
+    onclick: () => setBase(opt.id),
+  }, opt.label));
+  shell.append(h("div", { class: "map-basemap", role: "group", "aria-label": "Peta dasar" },
+    ...baseButtons));
+
+  let storedBase = "dark";
+  try { storedBase = localStorage.getItem("alinea.map.basemap") || "dark"; } catch { /* abaikan */ }
+  setBase(storedBase, { remember: false });
+  if (storedBase === "satellite" && !mtCfg) {
+    showBanner("Pilihan satelit tidak tersedia (kunci MapTiler belum diisi).");
+  }
+  if (storedBase === "dark" && pmCfg && !pmCfg.available) {
+    showBanner("Basemap offline belum diunggah — memakai CARTO.");
+  }
 
   if (window.matchMedia("(max-width: 700px)").matches) filterPanel.classList.add("collapsed");
 

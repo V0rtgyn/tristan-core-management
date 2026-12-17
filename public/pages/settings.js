@@ -2,7 +2,7 @@ import { api } from "../assets/api.js";
 import { state, can } from "../assets/store.js";
 import {
   h, icon, toast, modal, confirmDialog, table, loading, errorBox,
-  field, selectEl, formData, fmtDT, badge,
+  field, selectEl, formData, fmtDT, fmtInt, badge,
 } from "../assets/ui.js";
 
 const ROLE_LABEL = { admin: "Admin", noc: "NOC", field: "Teknisi lapangan", viewer: "Viewer" };
@@ -246,6 +246,88 @@ export default async function render(el, params, hit) {
       "Status Prometheus di halaman Backbone memakai URL di bawah; biarkan kosong bila belum tersedia."),
     intForm,
   );
+
+  /* ── Peta dasar ───────────────────────────────────────────────────────── */
+  const mapStatus = h("div", { class: "tiny" }, "Memuat status basemap…");
+  const mapErr = h("div", { class: "error-box", hidden: true });
+
+  const mapForm = h("form", { class: "form-grid", novalidate: true },
+    h("div", { class: "full" },
+      field("Berkas PMTiles di server", h("input", {
+        name: "map_pmtiles_file", value: s.map_pmtiles_file ?? "", maxlength: 500,
+        placeholder: "data/map/indonesia.pmtiles",
+      }), "Path absolut atau relatif terhadap direktori aplikasi. Berkas harus berekstensi .pmtiles."),
+    ),
+    h("div", { class: "full" },
+      field("Kunci MapTiler (opsional)", h("input", {
+        name: "map_maptiler_key", type: "password", autocomplete: "new-password", maxlength: 200,
+        placeholder: s.map_maptiler_key_set ? "Tersimpan — isi untuk mengganti" : "kunci API MapTiler",
+      }), "Dipakai untuk layer satelit dan jalan. Batasi kunci ke core.alineanetwork.id di dashboard MapTiler."),
+    ),
+    h("div", { class: "full" }, mapStatus),
+    h("div", { class: "full" }, mapErr),
+    h("div", { class: "form-actions full" },
+      h("button", { class: "btn primary", type: "submit" }, "Simpan peta"),
+      h("button", {
+        class: "btn ghost sm", type: "button",
+        onclick: async () => {
+          if (!(await confirmDialog("Hapus kunci MapTiler dari server? Layer satelit dan jalan tidak akan tampil.", { title: "Hapus kunci MapTiler" }))) return;
+          try {
+            await api.patch("/api/settings", { map_maptiler_key: "" });
+            state.settings.map_maptiler_key_set = false;
+            mapForm.map_maptiler_key.value = "";
+            mapForm.map_maptiler_key.placeholder = "kunci API MapTiler";
+            toast("Kunci MapTiler dihapus", "ok");
+            loadMapStatus();
+          } catch (ex) {
+            mapErr.textContent = ex.message;
+            mapErr.hidden = false;
+          }
+        },
+      }, "Hapus kunci"),
+    ),
+  );
+
+  async function loadMapStatus() {
+    try {
+      const st = await api.get("/api/map/status");
+      const chip = st.available
+        ? h("span", { class: "chip ok" }, "PMTiles siap")
+        : h("span", { class: "chip warn" }, "PMTiles belum ada");
+      mapStatus.replaceChildren(
+        h("div", { class: "row wrap", style: { gap: "8px" } },
+          chip,
+          h("span", {}, st.available ? `${fmtInt(st.size / 1024 / 1024)} MB · ${st.path}` : st.path),
+        ),
+      );
+      state.settings.map_maptiler_key_set = st.maptiler_key_set;
+    } catch (ex) {
+      mapStatus.textContent = `Status basemap tidak dapat dimuat: ${ex.message}`;
+    }
+  }
+
+  bindSettingsForm(mapForm, mapErr, (d) => {
+    const payload = { map_pmtiles_file: (d.map_pmtiles_file || "").trim() };
+    const key = (d.map_maptiler_key || "").trim();
+    if (key) payload.map_maptiler_key = key;
+    return payload;
+  }, (payload) => {
+    if (payload.map_maptiler_key) {
+      state.settings.map_maptiler_key_set = true;
+      mapForm.map_maptiler_key.value = "";
+      mapForm.map_maptiler_key.placeholder = "Tersimpan — isi untuk mengganti";
+    }
+    loadMapStatus();
+  });
+
+  const mapCard = h("div", { class: "card" },
+    h("div", { class: "card-head" }, h("h3", {}, "Peta dasar")),
+    h("p", { class: "tiny", style: { marginBottom: "14px" } },
+      "PMTiles disajikan langsung oleh aplikasi (tanpa kuota, tetap jalan saat internet terbatas). " +
+      "MapTiler hanya dipakai bila teknisi memilih layer satelit/jalan."),
+    mapForm,
+  );
+  if (can("admin")) loadMapStatus();
 
   /* ── Pengguna ─────────────────────────────────────────────────────────── */
   const usersBody = h("div", {});
@@ -539,7 +621,7 @@ export default async function render(el, params, hit) {
 
   el.append(
     h("div", { class: "settings-stack" },
-      h("div", { class: "settings-grid" }, orgCard, intCard),
+      h("div", { class: "settings-grid" }, orgCard, intCard, mapCard),
       usersCard,
       pwCard,
     ),

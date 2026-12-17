@@ -409,7 +409,7 @@ function exportHandler({ url }) {
   const columns = def.columns.map(([key, label]) => ({ key, label }));
   const text = csv(items, columns);
   const stamp = new Date().toISOString().slice(0, 10);
-  return csvResponse(text, `${entity}-${stamp}.csv`);
+  return csvResponse(text, `alinea-core-${entity}-${stamp}.csv`);
 }
 
 export const reportsRoutes = [

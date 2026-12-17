@@ -8,6 +8,8 @@ const DEFAULTS = {
   org_tagline: process.env.ORG_TAGLINE || "Core Fiber & Backbone Management",
   prometheus_url: process.env.PROMETHEUS_URL || "",
   rlradius_base: process.env.RLRADIUS_BASE || "",
+  rlradius_api_key: process.env.RLRADIUS_API_KEY || "",
+  rlradius_secret_key: process.env.RLRADIUS_SECRET_KEY || "",
   support_contact: "",
 };
 
@@ -58,10 +60,16 @@ export const systemRoutes = [
           support_contact: setting("support_contact"),
           prometheus_url: setting("prometheus_url"),
           rlradius_base: setting("rlradius_base"),
+          // Rahasia tidak pernah dikirim ke browser; hanya status terisi.
+          rlradius_api_key_set: !!setting("rlradius_api_key"),
+          rlradius_secret_key_set: !!setting("rlradius_secret_key"),
         },
         integrations: {
           prometheus: !!setting("prometheus_url"),
-          rlradius: !!setting("rlradius_base"),
+          rlradius: !!(
+            setting("rlradius_base") && setting("rlradius_api_key") && setting("rlradius_secret_key")
+          ),
+          rlradius_base: !!setting("rlradius_base"),
         },
       });
     },
@@ -71,13 +79,17 @@ export const systemRoutes = [
     path: "/api/settings",
     roles: ["admin"],
     handler(ctx) {
-      const allowed = ["org_name", "org_tagline", "support_contact", "prometheus_url", "rlradius_base"];
+      const allowed = [
+        "org_name", "org_tagline", "support_contact", "prometheus_url", "rlradius_base",
+        "rlradius_api_key", "rlradius_secret_key",
+      ];
+      const secret = new Set(["rlradius_api_key", "rlradius_secret_key"]);
       const changed = {};
       for (const [k, v] of Object.entries(ctx.body || {})) {
         if (!allowed.includes(k)) throw bad(`Setting tidak dikenal: ${k}`);
-        const val = optStr(v, 500) || "";
+        const val = optStr(v, 1000) || "";
         setSetting(k, val);
-        changed[k] = val;
+        changed[k] = secret.has(k) ? (val ? "diperbarui" : "dihapus") : val;
       }
       audit(ctx, "update", "settings", null, changed);
       return json({ ok: true });

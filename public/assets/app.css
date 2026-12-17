@@ -359,3 +359,9 @@ table.table { width: 100%; border-collapse: collapse; font-size: .84rem; }
   font-size: .72rem;
 }
 .app-footer .font-airstrip { color: var(--muted); font-size: 1.05em; }
+
+/* Varian chip status (dipakai panel sinkron RLRadius & ringkasan). */
+.chip.ok { color: var(--mint); border-color: rgba(52,245,197,.25); background: rgba(52,245,197,.09); }
+.chip.warn { color: var(--amber); border-color: rgba(251,191,36,.26); background: rgba(251,191,36,.09); }
+.chip.err { color: var(--red); border-color: rgba(251,113,133,.3); background: rgba(251,113,133,.1); }
+.chip.muted { color: var(--muted-2); }

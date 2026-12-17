@@ -103,8 +103,11 @@ Taruh di belakang reverse proxy (Nginx/Cloudflare Tunnel) dengan HTTPS, lalu set
 ## Integrasi
 
 - **Prometheus** — isi `prometheus_url` di Pengaturan untuk status backbone.
-- **RLRadius** — kolom `customers.rlradius_id` dan setting `rlradius_base` disiapkan
-  untuk sinkron pelanggan.
+- **RLRadius** — sinkron pelanggan dua arah baca: tarik nama, alamat, paket,
+  status, koordinat, dan tanggal pasang dari portal RLRadius, lalu tautkan ke
+  pelanggan lokal lewat `rlradius_id` / nomor HP. Atur URL, API key, dan secret
+  key di **Pengaturan → Integrasi**, lalu pakai **Pelanggan → Sinkron RLRadius**
+  (pratinjau dulu, baru simpan). Port ODP, ONT, dan catatan lokal tidak diubah.
 - **GenieACS** — belum diaktifkan; lihat `GENIEACS_URL` di `.env.example`.
 
 ## Lisensi

@@ -27,8 +27,8 @@ User: `{id,username,name,role,active}`.
 |---|---|---|---|
 | GET | `/health` | publik | `{ok,service,time}` |
 | GET | `/meta` | user | `{colors,node_kinds,cable_types,roles,org}` |
-| GET | `/settings` | user | `{settings,integrations}` |
-| PATCH | `/settings` | admin | `{org_name?,org_tagline?,support_contact?,prometheus_url?,rlradius_base?}` |
+| GET | `/settings` | user | `{settings,integrations}` (API/secret key hanya ditandai `*_set`) |
+| PATCH | `/settings` | admin | `{org_name?,org_tagline?,support_contact?,prometheus_url?,rlradius_base?,rlradius_api_key?,rlradius_secret_key?}` |
 | GET | `/audit?limit&q` | admin,noc | `{entries:[{id,username,action,entity,entity_id,detail,created_at}]}` |
 | GET | `/search?q` | user | `{nodes,cables,cores,customers}` |
 
@@ -188,6 +188,38 @@ di ujung core tanpa sambungan.
 
 `summary.counts`: `{nodes,cables,cores,customers,devices,circuits}`.
 `capacity`: `{core_total,core_used,core_spare,odp_ports_total,odp_ports_used,splitters}`.
+
+## RLRadius (sinkron pelanggan)
+
+RLRadius tidak punya endpoint daftar pelanggan; API-nya portal per pelanggan
+(login dengan nomor HP). Karena itu sinkronisasi menerima daftar nomor atau
+memakai nomor yang sudah tersimpan di pelanggan lokal.
+
+| Method | Path | Role | Body / Query | Response |
+|---|---|---|---|---|
+| GET | `/rlradius/status` | admin,noc | – | `{configured,base,api_key_set,secret_key_set,linked_customers,last_sync,last_summary}` |
+| POST | `/rlradius/preview` | admin,noc | `{scope:"unlinked"\|"all"\|"manual", phones?:[]}` | `{configured,scope,summary,results,warnings}` |
+| POST | `/rlradius/sync` | admin,noc | sama dengan preview | `{...,summary,results,synced_at}` (menulis) |
+| GET | `/rlradius/customers?q&limit` | admin,noc | – | pelanggan yang punya `rlradius_id` |
+
+`scope`
+- `unlinked` (default): pelanggan lokal dengan nomor HP dan `rlradius_id` kosong.
+- `all`: semua pelanggan lokal yang punya nomor HP.
+- `manual`: `phones` wajib, maksimal **150** nomor.
+
+`results[]`: `{phone, action:"create"|"update"|"skip"|"error", rl:{id,name,address,lat,lng,package,status,installed_at,services[]}, customer, proposed, changes, message}`.
+
+Aturan
+- Pencocokan: `rlradius_id` dulu, lalu nomor HP ternormalisasi (62… → 0…).
+- Status RLRadius `tglisolir` lewat → `isolated`, selain itu `active`.
+- Pelanggan berstatus `terminated` tidak diaktifkan ulang oleh sinkronisasi.
+- Field lokal yang tidak dikirim RLRadius tidak dihapus (`COALESCE`-style).
+- Pelanggan baru diberi kode `RLR-<id RLRadius>` (atau nomor HP) dan catatan
+  "Disinkronkan dari RLRadius".
+- Semua kegagalan per nomor dikembalikan sebagai `action:"error"` (HTTP 200);
+  400 bila integrasi belum dikonfigurasi, 502 bila RLRadius tidak dapat dihubungi
+  saat seluruh permintaan gagal.
+- Mutasi dicatat di audit (`action=sync`, `entity=customers`).
 
 ## Backbone
 

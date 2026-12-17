@@ -141,7 +141,12 @@ export default async function render(el, params, hit) {
   const rlChip = h("span", {});
   const refreshChips = () => {
     promChip.replaceChildren(cfgChip(!!(state.settings.prometheus_url || "").trim()));
-    rlChip.replaceChildren(cfgChip(!!(state.settings.rlradius_base || "").trim()));
+    const rlReady = !!(
+      (state.settings.rlradius_base || "").trim() &&
+      state.settings.rlradius_api_key_set &&
+      state.settings.rlradius_secret_key_set
+    );
+    rlChip.replaceChildren(cfgChip(rlReady));
   };
 
   const intErr = h("div", { class: "error-box", hidden: true });
@@ -161,20 +166,78 @@ export default async function render(el, params, hit) {
         h("div", { class: "field-top" }, h("label", {}, "Basis RLRadius"), rlChip),
         h("input", {
           name: "rlradius_base", value: s.rlradius_base ?? "", maxlength: 500,
-          placeholder: "https://rlradius.example.id", inputmode: "url",
+          placeholder: "https://alineanetwork.rlradius.app", inputmode: "url",
         }),
-        h("span", { class: "help" }, "Disiapkan untuk sinkronisasi data pelanggan."),
+        h("span", { class: "help" }, "Dipakai untuk sinkronisasi pelanggan dari portal RLRadius."),
       ),
+    ),
+    h("div", { class: "form-grid full" },
+      h("div", { class: "field" },
+        field("API key RLRadius", h("input", {
+          name: "rlradius_api_key", type: "password", autocomplete: "new-password", maxlength: 300,
+          placeholder: s.rlradius_api_key_set ? "Tersimpan — isi untuk mengganti" : "X-API-KEY",
+        }), "Dikirim sebagai header X-API-KEY."),
+      ),
+      h("div", { class: "field" },
+        field("Secret key RLRadius", h("input", {
+          name: "rlradius_secret_key", type: "password", autocomplete: "new-password", maxlength: 300,
+          placeholder: s.rlradius_secret_key_set ? "Tersimpan — isi untuk mengganti" : "secret key HMAC",
+        }), "Hanya disimpan di server; tidak pernah ditampilkan kembali."),
+      ),
+    ),
+    h("div", { class: "full tiny" },
+      "Biarkan kolom kredensial kosong untuk mempertahankan nilai tersimpan.",
+    ),
+    h("div", { class: "full" },
       intErr,
     ),
     h("div", { class: "form-actions full" },
       h("button", { class: "btn primary", type: "submit" }, "Simpan integrasi"),
+      h("button", {
+        class: "btn ghost sm", type: "button",
+        onclick: async () => {
+          if (!(await confirmDialog("Hapus API key dan secret key RLRadius dari server?", { title: "Hapus kredensial" }))) return;
+          try {
+            await api.patch("/api/settings", { rlradius_api_key: "", rlradius_secret_key: "" });
+            state.settings.rlradius_api_key_set = false;
+            state.settings.rlradius_secret_key_set = false;
+            intForm.rlradius_api_key.value = "";
+            intForm.rlradius_secret_key.value = "";
+            intForm.rlradius_api_key.placeholder = "X-API-KEY";
+            intForm.rlradius_secret_key.placeholder = "secret key HMAC";
+            refreshChips();
+            toast("Kredensial RLRadius dihapus", "ok");
+          } catch (ex) {
+            intErr.textContent = ex.message;
+            intErr.hidden = false;
+          }
+        },
+      }, "Hapus kredensial"),
     ),
   );
-  bindSettingsForm(intForm, intErr, (d) => ({
-    prometheus_url: (d.prometheus_url || "").trim(),
-    rlradius_base: (d.rlradius_base || "").trim(),
-  }), refreshChips);
+  bindSettingsForm(intForm, intErr, (d) => {
+    const payload = {
+      prometheus_url: (d.prometheus_url || "").trim(),
+      rlradius_base: (d.rlradius_base || "").trim(),
+    };
+    const key = (d.rlradius_api_key || "").trim();
+    const secret = (d.rlradius_secret_key || "").trim();
+    if (key) payload.rlradius_api_key = key;
+    if (secret) payload.rlradius_secret_key = secret;
+    return payload;
+  }, (payload) => {
+    if (payload.rlradius_api_key) {
+      state.settings.rlradius_api_key_set = true;
+      intForm.rlradius_api_key.value = "";
+      intForm.rlradius_api_key.placeholder = "Tersimpan — isi untuk mengganti";
+    }
+    if (payload.rlradius_secret_key) {
+      state.settings.rlradius_secret_key_set = true;
+      intForm.rlradius_secret_key.value = "";
+      intForm.rlradius_secret_key.placeholder = "Tersimpan — isi untuk mengganti";
+    }
+    refreshChips();
+  });
   refreshChips();
 
   const intCard = h("div", { class: "card" },

@@ -66,12 +66,19 @@ export default async function render(el, params, hit) {
     : null;
   if (newBtn) newBtn.addEventListener("click", () => openForm(null));
 
+  const syncBtn = can("noc")
+    ? h("button", { class: "btn ghost", type: "button" },
+      icon("refresh"), "Sinkron RLRadius")
+    : null;
+  if (syncBtn) syncBtn.addEventListener("click", () => openSync());
+
   const toolbar = h("div", { class: "card cust-toolbar" },
     h("div", { class: "cust-toolbar-row" },
       h("div", { class: "cust-search" }, icon("search"), searchInput),
       statusSelect,
       odpSel,
       newBtn,
+      syncBtn,
     ),
   );
 
@@ -441,6 +448,145 @@ export default async function render(el, params, hit) {
     } catch (e) {
       toast(errText(e), "err", 5200);
     }
+  }
+
+  // ── Sinkron RLRadius ────────────────────────────────────────────────────
+  function openSync() {
+    const err = h("div", { class: "error-box", hidden: true });
+    const resultHost = h("div", {});
+    const scopeSel = selectEl([
+      { value: "unlinked", label: "Pelanggan yang belum tertaut RLRadius" },
+      { value: "all", label: "Semua pelanggan yang punya nomor HP" },
+      { value: "manual", label: "Nomor HP tertentu" },
+    ], "unlinked", { name: "scope" });
+    const phones = h("textarea", {
+      name: "phones", rows: "4",
+      placeholder: "081234567890, 081298765432 (pisahkan koma atau baris baru)",
+    });
+    const phonesWrap = h("div", { class: "field", hidden: true },
+      h("label", {}, "Nomor HP pelanggan RLRadius"),
+      phones,
+      h("span", { class: "help" }, "Maksimal 150 nomor per proses. Nomor dinormalisasi otomatis (62… → 0…)."),
+    );
+    scopeSel.addEventListener("change", () => { phonesWrap.hidden = scopeSel.value !== "manual"; });
+
+    const previewBtn = h("button", { class: "btn", type: "button" }, icon("search"), "Pratinjau");
+    const saveBtn = h("button", { class: "btn primary", type: "button", disabled: true }, icon("refresh"), "Simpan ke database");
+    const statusNote = h("span", { class: "tiny" }, "Pratinjau dulu untuk melihat perubahan sebelum menyimpan.");
+
+    const payload = () => {
+      const body = { scope: scopeSel.value };
+      if (scopeSel.value === "manual") {
+        body.phones = phones.value.split(/[\s,;]+/).filter(Boolean);
+      }
+      return body;
+    };
+
+    function actionChip(action) {
+      const map = { create: ["Baru", "ok"], update: ["Diperbarui", "warn"], skip: ["Sama", "muted"], error: ["Gagal", "err"] };
+      const [text, kind] = map[action] || [action, "muted"];
+      return h("span", { class: `chip ${kind}` }, text);
+    }
+
+    function renderResult(data, saved) {
+      resultHost.replaceChildren();
+      const s = data.summary || {};
+      const counts = h("div", { class: "row wrap", style: { gap: "8px", margin: "12px 0 8px" } },
+        h("span", { class: "chip ok" }, `${s.create || 0} baru`),
+        h("span", { class: "chip warn" }, `${s.update || 0} diperbarui`),
+        h("span", { class: "chip muted" }, `${s.skip || 0} sama`),
+        h("span", { class: "chip err" }, `${s.error || 0} gagal`),
+        h("span", { class: "tiny" }, `${s.total || 0} nomor`),
+      );
+      const rows = (data.results || []).map((r) => h("tr", {},
+        h("td", { class: "mono" }, r.phone),
+        h("td", {}, actionChip(r.action)),
+        h("td", {},
+          r.customer?.code ? h("div", {}, h("span", { class: "mono tiny" }, r.customer.code), " ", r.customer.name) :
+          r.proposed?.code ? h("div", {}, h("span", { class: "mono tiny" }, r.proposed.code), " ", r.proposed.name) :
+          r.rl?.name || "—",
+        ),
+        h("td", {}, r.rl?.package || "—"),
+        h("td", {}, r.rl?.status ? label(r.rl.status) : "—"),
+        h("td", { class: "tiny" },
+          r.action === "error" ? r.message :
+          r.changes?.length ? r.changes.join(", ") :
+          r.message || "—",
+        ),
+      ));
+      resultHost.append(counts);
+      if (data.warnings?.length) {
+        resultHost.append(h("div", { class: "help" }, data.warnings.join(" · ")));
+      }
+      if (rows.length) {
+        resultHost.append(h("div", { class: "table-wrap" }, h("table", {},
+          h("thead", {}, h("tr", {},
+            h("th", {}, "Nomor"), h("th", {}, "Aksi"), h("th", {}, "Pelanggan"),
+            h("th", {}, "Paket"), h("th", {}, "Status"), h("th", {}, "Keterangan"),
+          )),
+          h("tbody", {}, rows),
+        )));
+      } else {
+        resultHost.append(h("div", { class: "empty" }, "Tidak ada pelanggan yang perlu disinkronkan."));
+      }
+      if (saved) {
+        resultHost.append(h("div", { class: "help", style: { marginTop: "8px" } },
+          `Disimpan ${new Date().toLocaleString("id-ID")} · ${s.create || 0} pelanggan baru, ${s.update || 0} diperbarui.`));
+      }
+    }
+
+    async function call(write) {
+      err.hidden = true;
+      const btns = [previewBtn, saveBtn];
+      const old = btns.map((b) => b.textContent);
+      btns.forEach((b) => { b.disabled = true; });
+      (write ? saveBtn : previewBtn).textContent = write ? "Menyimpan…" : "Mengambil data…";
+      statusNote.textContent = "Menghubungi RLRadius…";
+      try {
+        const data = await api.post(write ? "/api/rlradius/sync" : "/api/rlradius/preview", payload());
+        renderResult(data, write);
+        saveBtn.disabled = !(data.summary?.create || data.summary?.update);
+        statusNote.textContent = write
+          ? "Sinkronisasi selesai."
+          : "Periksa hasil pratinjau, lalu simpan bila sesuai.";
+        if (write) {
+          toast(`Sinkron RLRadius: ${data.summary.create} baru, ${data.summary.update} diperbarui.`, "ok");
+          if (data.summary.create || data.summary.update) load();
+        }
+      } catch (ex) {
+        err.textContent = errText(ex);
+        err.hidden = false;
+        const notConfigured = /belum dikonfigurasi/i.test(errText(ex));
+        statusNote.textContent = notConfigured
+          ? "Lengkapi URL, API key, dan secret key di halaman Pengaturan."
+          : "Gagal menghubungi RLRadius.";
+        saveBtn.disabled = true;
+      } finally {
+        btns.forEach((b, i) => { b.disabled = i === 1 && saveBtn.disabled; b.textContent = old[i]; });
+      }
+    }
+
+    previewBtn.addEventListener("click", () => call(false));
+    saveBtn.addEventListener("click", () => call(true));
+
+    const body = h("div", { class: "stack" },
+      h("p", { class: "muted" },
+        "Menarik data pelanggan dari portal RLRadius (nama, alamat, paket, status, koordinat, tanggal pasang) " +
+        "lalu menautkannya ke pelanggan di sini. Port ODP, ONT, dan catatan lokal tidak diubah."),
+      h("div", { class: "field" }, h("label", {}, "Cakupan"), scopeSel),
+      phonesWrap,
+      h("div", { class: "row wrap", style: { gap: "8px" } }, previewBtn, saveBtn, statusNote),
+      err,
+      resultHost,
+    );
+
+    const m = modal({
+      title: "Sinkron pelanggan dari RLRadius",
+      wide: true,
+      body,
+      actions: [{ label: "Tutup", class: "ghost" }],
+    });
+    void m;
   }
 
   await load();

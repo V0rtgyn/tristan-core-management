@@ -188,17 +188,22 @@ function pickPhones(scope, body) {
     const clean = [...new Set(raw.map((p) => String(p ?? "").trim()).filter(Boolean))];
     if (!clean.length) throw bad("Isi minimal satu nomor HP pelanggan RLRadius");
     if (clean.length > MAX_PHONES) throw bad(`Maksimal ${MAX_PHONES} nomor per sinkronisasi`);
-    return clean.map((p) => ({ phone: p, customer: null }));
+    return { entries: clean.map((p) => ({ phone: p, customer: null })), available: clean.length };
   }
 
   const customers = loadCustomers().filter((c) => normalizePhone(c.phone));
-  if (scope === "all") return customers.map((c) => ({ phone: c.phone, customer: c }));
-  if (scope === "unlinked") {
-    const pending = customers.filter((c) => !String(c.rlradius_id || "").trim());
-    if (!pending.length) return [];
-    return pending.map((c) => ({ phone: c.phone, customer: c }));
+  let picked;
+  if (scope === "all") picked = customers;
+  else if (scope === "unlinked") {
+    picked = customers.filter((c) => !String(c.rlradius_id || "").trim());
+  } else {
+    throw bad("scope harus 'unlinked', 'all', atau 'manual'");
   }
-  throw bad("scope harus 'unlinked', 'all', atau 'manual'");
+  const available = picked.length;
+  return {
+    entries: picked.slice(0, MAX_PHONES).map((c) => ({ phone: c.phone, customer: c })),
+    available,
+  };
 }
 
 function planFor(cfg, entry, byPhone, byRlId) {
@@ -271,9 +276,13 @@ async function prepare(ctx, { write }) {
     throw bad("Integrasi RLRadius belum dikonfigurasi (URL, API key, dan secret key)");
   }
   const scope = String(ctx.body?.scope || "unlinked");
-  const entries = pickPhones(scope, ctx.body || {});
+  const { entries, available } = pickPhones(scope, ctx.body || {});
+  const truncated = Math.max(0, available - entries.length);
   if (!entries.length) {
-    return { cfg, scope, results: [], summary: { create: 0, update: 0, skip: 0, error: 0, total: 0 } };
+    return {
+      cfg, scope, truncated, results: [],
+      summary: { create: 0, update: 0, skip: 0, error: 0, total: 0 },
+    };
   }
 
   const customers = loadCustomers();
@@ -337,10 +346,10 @@ async function prepare(ctx, { write }) {
       "customers",
       null,
     );
-    return { cfg, scope, results, summary, synced_at: now };
+    return { cfg, scope, truncated, results, summary, synced_at: now };
   }
 
-  return { cfg, scope, results, summary, previewed_at: new Date().toISOString() };
+  return { cfg, scope, truncated, results, summary, previewed_at: new Date().toISOString() };
 }
 
 function applyResults(ctx, results, byPhone) {
@@ -411,9 +420,11 @@ function publicResult(result) {
     results: result.results,
     previewed_at: result.previewed_at ?? null,
     synced_at: result.synced_at ?? null,
-    warnings: result.summary.error
-      ? [`${result.summary.error} nomor gagal diambil dari RLRadius`]
-      : [],
+    truncated: result.truncated || 0,
+    warnings: [
+      ...(result.truncated ? [`${result.truncated} nomor lain tidak diproses (batas ${MAX_PHONES} per proses)`] : []),
+      ...(result.summary.error ? [`${result.summary.error} nomor gagal diambil dari RLRadius`] : []),
+    ],
   };
 }
 

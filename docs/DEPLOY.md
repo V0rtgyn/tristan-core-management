@@ -85,6 +85,30 @@ ssh -i /root/.ssh/id_ed25519_pve root@10.0.32.36 'pct exec 166 -- journalctl -u 
 ssh -i /root/.ssh/id_ed25519_pve root@10.0.32.36 'pct exec 166 -- systemctl status cloudflared --no-pager'
 ```
 
+## Integrasi RLRadius
+
+Kredensial **tidak** disimpan di `.env` produksi, melainkan di tabel `settings`
+SQLite (`rlradius_base`, `rlradius_api_key`, `rlradius_secret_key`). Isi lewat
+**Pengaturan → Integrasi** sebagai admin:
+
+1. Basis: `https://alineanetwork.rlradius.app`
+2. API key dan secret key dari portal RLRadius (menu integrasi/API).
+3. Simpan, lalu uji di **Pelanggan → Sinkron RLRadius** dengan satu nomor.
+
+Endpoint yang dipakai aplikasi (HMAC-SHA256, signature per request):
+`POST /rest/v1/client/login`, `GET /rest/v1/client/dashboard`,
+`GET /rest/v1/client/layanan/:nomor`.
+
+Catatan operasional:
+
+- Browser tidak pernah menerima API/secret key; GET `/api/settings` hanya
+  mengembalikan flag `rlradius_api_key_set` / `rlradius_secret_key_set`.
+- Audit log mencatat setiap sinkronisasi (`action=sync`, `entity=customers`)
+  beserta ringkasan jumlah.
+- Sinkronisasi tidak mengubah port ODP, ONT, atau catatan lokal.
+- Batas 150 nomor per proses (portal RLRadius hanya menyediakan login per nomor).
+- Backup `data/app.db` sudah mencakup kredensial; jaga kerahasiaan berkas backup.
+
 ## Catatan
 
 - App hanya listen di loopback; akses publik lewat cloudflared (tidak ada port terbuka).

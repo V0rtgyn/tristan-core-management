@@ -288,6 +288,11 @@ export default async function render(el, params, hit) {
     ),
   );
 
+  const fmtBytes = (bytes) => {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace(".", ",")} GB`;
+    return `${fmtInt(Math.max(1, Math.round(bytes / 1024 / 1024)))} MB`;
+  };
+
   async function loadMapStatus() {
     try {
       const st = await api.get("/api/map/status");
@@ -297,7 +302,7 @@ export default async function render(el, params, hit) {
       mapStatus.replaceChildren(
         h("div", { class: "row wrap", style: { gap: "8px" } },
           chip,
-          h("span", {}, st.available ? `${fmtInt(st.size / 1024 / 1024)} MB · ${st.path}` : st.path),
+          h("span", {}, st.available ? `${fmtBytes(st.size)} · ${st.path}` : st.path),
         ),
       );
       state.settings.map_maptiler_key_set = st.maptiler_key_set;

@@ -111,6 +111,8 @@ Taruh di belakang reverse proxy (Nginx/Cloudflare Tunnel) dengan HTTPS, lalu set
 - **Peta dasar** — PMTiles self-host (`data/map/indonesia.pmtiles`, disajikan
   aplikasi dengan HTTP Range) untuk layer gelap tanpa kuota, plus MapTiler
   (opsional) untuk layer satelit/jalan. Atur di **Pengaturan → Peta dasar**.
+  Tile MapTiler diproksi dan di-cache di server, jadi kunci tidak sampai ke
+  browser dan kuota hemat.
 - **GenieACS** — belum diaktifkan; lihat `GENIEACS_URL` di `.env.example`.
 
 ## Lisensi

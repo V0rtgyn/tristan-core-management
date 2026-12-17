@@ -262,7 +262,7 @@ export default async function render(el, params, hit) {
       field("Kunci MapTiler (opsional)", h("input", {
         name: "map_maptiler_key", type: "password", autocomplete: "new-password", maxlength: 200,
         placeholder: s.map_maptiler_key_set ? "Tersimpan — isi untuk mengganti" : "kunci API MapTiler",
-      }), "Dipakai untuk layer satelit dan jalan. Batasi kunci ke core.alineanetwork.id di dashboard MapTiler."),
+      }), "Dipakai untuk layer satelit dan jalan. Batasi kunci ke core.alineanetwork.id di dashboard MapTiler; tile di-cache di server."),
     ),
     h("div", { class: "full" }, mapStatus),
     h("div", { class: "full" }, mapErr),
@@ -329,7 +329,8 @@ export default async function render(el, params, hit) {
     h("div", { class: "card-head" }, h("h3", {}, "Peta dasar")),
     h("p", { class: "tiny", style: { marginBottom: "14px" } },
       "PMTiles disajikan langsung oleh aplikasi (tanpa kuota, tetap jalan saat internet terbatas). " +
-      "MapTiler hanya dipakai bila teknisi memilih layer satelit/jalan."),
+      "Tile MapTiler diproksi dan di-cache di server: kunci tidak sampai ke browser dan tiap tile " +
+      "hanya diambil sekali dari MapTiler."),
     mapForm,
   );
   if (can("admin")) loadMapStatus();

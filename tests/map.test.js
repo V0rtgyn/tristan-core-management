@@ -42,14 +42,15 @@ describe("basemap peta", () => {
     expect(st.data.settings.map_pmtiles_file).toBe(file);
   });
 
-  test("config mengumumkan PMTiles dan MapTiler", async () => {
+  test("config mengumumkan PMTiles dan tile MapTiler lewat proxy", async () => {
     const r = await s.api("GET", "/api/map/config");
     expect(r.status).toBe(200);
     expect(r.data.pmtiles.available).toBe(true);
     expect(r.data.pmtiles.size).toBe(SIZE);
     expect(r.data.pmtiles.url).toBe("/api/map/basemap.pmtiles");
-    expect(r.data.maptiler.key).toBe(KEY);
-    expect(r.data.maptiler.maps.satellite).toContain("api.maptiler.com");
+    expect(r.data.maptiler.proxied).toBe(true);
+    expect(r.data.maptiler.key).toBeUndefined();
+    expect(r.data.maptiler.maps.satellite).toBe("/api/map/tiles/satellite/{z}/{x}/{y}");
   });
 
   test("permintaan tanpa Range mengembalikan berkas utuh", async () => {
@@ -117,5 +118,90 @@ describe("basemap peta", () => {
     expect(st.data.integrations.maptiler).toBe(false);
     const cfg = await s.api("GET", "/api/map/config");
     expect(cfg.data.maptiler).toBeNull();
+  });
+});
+
+describe("proxy cache tile MapTiler", () => {
+  const TILE = Buffer.alloc(512, 0x42);
+  let mock;
+  let calls;
+  let cacheDir;
+
+  beforeAll(async () => {
+    calls = 0;
+    cacheDir = join(s.dir, "tiles");
+    mock = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        const u = new URL(req.url);
+        const m = /^\/maps\/satellite\/(\d+)\/(\d+)\/(\d+)\.jpg$/.exec(u.pathname);
+        if (!m) return new Response("tidak ada", { status: 404 });
+        if (m[1] === "5" && m[2] === "9") {
+          return new Response("ditolak", { status: 403, headers: { statustext: "Key usage restricted" } });
+        }
+        calls += 1;
+        return new Response(TILE, { headers: { "content-type": "image/jpeg" } });
+      },
+    });
+    await saveSettings({
+      map_maptiler_key: KEY,
+      map_maptiler_base: `http://127.0.0.1:${mock.port}`,
+      map_tiles_cache: cacheDir,
+    });
+  });
+  afterAll(() => mock?.stop(true));
+
+  const tile = (path) => fetch(s.base + path, { headers: { cookie: s.cookie(), referer: "http://localhost/" } });
+
+  test("tile pertama diambil dari MapTiler, kedua dari cache", async () => {
+    calls = 0;
+    const r1 = await tile("/api/map/tiles/satellite/3/4/5");
+    expect(r1.status).toBe(200);
+    expect(r1.headers.get("x-tile-cache")).toBe("miss");
+    expect(r1.headers.get("content-type")).toBe("image/jpeg");
+    const b1 = Buffer.from(await r1.arrayBuffer());
+    expect(b1.equals(TILE)).toBe(true);
+
+    const r2 = await tile("/api/map/tiles/satellite/3/4/5");
+    expect(r2.status).toBe(200);
+    expect(r2.headers.get("x-tile-cache")).toBe("hit");
+    const b2 = Buffer.from(await r2.arrayBuffer());
+    expect(b2.equals(TILE)).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  test("tile berbeda memakai permintaan upstream baru", async () => {
+    calls = 0;
+    const r = await tile("/api/map/tiles/satellite/3/5/5");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("x-tile-cache")).toBe("miss");
+    await r.arrayBuffer();
+    expect(calls).toBe(1);
+  });
+
+  test("provider dan koordinat tidak valid ditolak", async () => {
+    const p = await tile("/api/map/tiles/nope/1/0/0");
+    expect(p.status).toBe(404);
+    await p.arrayBuffer();
+
+    const c = await tile("/api/map/tiles/satellite/1/9/0");
+    expect(c.status).toBe(400);
+    await c.arrayBuffer();
+
+    const z = await tile("/api/map/tiles/satellite/23/0/0");
+    expect(z.status).toBe(400);
+    await z.arrayBuffer();
+  });
+
+  test("penolakan MapTiler dilaporkan tanpa menyimpan cache", async () => {
+    const r = await tile("/api/map/tiles/satellite/5/9/9");
+    expect(r.status).toBe(502);
+    const body = await r.json();
+    expect(body.error.message).toContain("Key usage restricted");
+
+    const again = await tile("/api/map/tiles/satellite/5/9/9");
+    expect(again.status).toBe(502);
+    await again.arrayBuffer();
   });
 });

@@ -12,6 +12,9 @@ const DEFAULTS = {
   rlradius_secret_key: process.env.RLRADIUS_SECRET_KEY || "",
   map_pmtiles_file: "data/map/indonesia.pmtiles",
   map_maptiler_key: process.env.MAPTILER_KEY || "",
+  map_maptiler_base: process.env.MAPTILER_BASE || "https://api.maptiler.com",
+  map_tiles_cache: "data/map/tiles",
+  map_public_url: process.env.PUBLIC_URL || "",
   support_contact: "",
 };
 
@@ -88,7 +91,8 @@ export const systemRoutes = [
       const allowed = [
         "org_name", "org_tagline", "support_contact", "prometheus_url", "rlradius_base",
         "rlradius_api_key", "rlradius_secret_key",
-        "map_pmtiles_file", "map_maptiler_key",
+        "map_pmtiles_file", "map_maptiler_key", "map_maptiler_base", "map_tiles_cache",
+        "map_public_url",
       ];
       const secret = new Set(["rlradius_api_key", "rlradius_secret_key", "map_maptiler_key"]);
       const changed = {};

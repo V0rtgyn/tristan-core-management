@@ -222,9 +222,8 @@ export default async function render(el) {
 
   function maptilerLayer(kind) {
     const template = mtCfg.maps[kind];
-    const layer = L.tileLayer(`${template}?key=${encodeURIComponent(mtCfg.key)}`, {
+    const layer = L.tileLayer(template, {
       maxZoom: 20,
-      crossOrigin: true,
       attribution: mtCfg.attribution,
     });
     let errors = 0;

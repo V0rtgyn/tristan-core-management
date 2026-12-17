@@ -97,6 +97,18 @@ Peta memakai dua sumber:
    **Pengaturan → Peta dasar**. Batasi kunci ke domain `core.alineanetwork.id`
    pada dashboard MapTiler. Tanpa kunci, tombol layer tersebut tidak muncul.
 
+Semua tile MapTiler lewat **proxy cache** aplikasi (`/api/map/tiles/...`):
+
+- Kunci hanya ada di server; browser tidak pernah menerimanya.
+- Tile disimpan di `data/map/tiles/<provider>/<z>/<x>/<y>.<ext>` dan dipakai
+  ulang oleh semua pengguna. Satu tile = satu permintaan ke MapTiler.
+- `Referer` pengguna diteruskan ke MapTiler agar pembatasan domain bekerja.
+  Untuk akses non-browser (uji curl) set `map_public_url` di tabel settings.
+- Kosongkan cache bila ingin menarik ulang citra:
+  `pct exec 166 -- rm -rf /opt/tristan-core/data/map/tiles`.
+- Lokasi cache bisa dipindah lewat setting `map_tiles_cache`; sumber upstream
+  lewat `map_maptiler_base` (default `https://api.maptiler.com`).
+
 Membuat ulang berkas PMTiles (di mesin dengan internet baik):
 
 ```bash

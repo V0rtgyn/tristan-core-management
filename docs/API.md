@@ -193,15 +193,21 @@ di ujung core tanpa sambungan.
 
 | Method | Path | Role | Keterangan |
 |---|---|---|---|
-| GET | `/map/config` | user | `{pmtiles:{available,url,size,attribution}, maptiler:{key,maps,attribution}\|null}` |
-| GET | `/map/status` | admin | `{path,available,size,maptiler_key_set}` |
+| GET | `/map/config` | user | `{pmtiles:{available,url,size,attribution}, maptiler:{proxied,maps,attribution}\|null}` |
+| GET | `/map/status` | admin | `{path,available,size,maptiler_key_set,tiles_cache_dir}` |
 | GET | `/map/basemap.pmtiles` | user | Berkas PMTiles; mendukung **HTTP Range** (206/416) |
+| GET | `/map/tiles/:provider/:z/:x/:y` | user | Tile MapTiler lewat proxy; `provider` = `satellite`, `satelliteLabels`, `streets`, `dark` |
 
 - Klien memakai PMTiles JS + Protomaps Leaflet (di-vendor di `public/vendor/`), tanpa CDN.
 - PMTiles disajikan dari berkas di server (default `data/map/indonesia.pmtiles`),
   sehingga tidak ada kuota tile dan tetap berjalan saat internet terbatas.
-- Kunci MapTiler hanya dikirim lewat `/map/config` ke pengguna yang sudah login;
-  di dashboard MapTiler batasi kunci ke domain `core.alineanetwork.id`.
+- Kunci MapTiler **tidak pernah** dikirim ke browser. `/map/config` hanya
+  mengembalikan URL proxy `/api/map/tiles/...`.
+- Proxy meneruskan `Referer` pengguna ke MapTiler (agar pembatasan domain tetap
+  berlaku) dan menyimpan tile di disk (`data/map/tiles`), sehingga satu tile
+  hanya diambil sekali dari MapTiler. Header `x-tile-cache: hit|miss` menandai
+  asal tile. Penolakan MapTiler (403/kuota) dikembalikan sebagai **502** tanpa
+  menyimpan cache.
 - Bila berkas atau kunci belum ada, frontend otomatis memakai CARTO/OSM.
 
 ## RLRadius (sinkron pelanggan)

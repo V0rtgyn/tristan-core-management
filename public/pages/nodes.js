@@ -462,6 +462,7 @@ async function renderDetail(el, id, activeTab = "port") {
     ),
   );
 
+  el.replaceChildren();
   el.append(head, statsGrid);
   if (hasCoord) {
     const mapDiv = h("div", { class: "map-mini small", id: `node-map-${++mapSeq}` });

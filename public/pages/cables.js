@@ -532,6 +532,7 @@ async function renderDetail(el, id) {
     ));
   }
 
+  el.replaceChildren();
   el.append(head, statsGrid, coreSection, infoGrid);
 
   if (splitters.length) {

@@ -393,7 +393,7 @@ export default async function render(el, params, hit) {
         throw new Error(msg);
       }
       const blob = await res.blob();
-      let filename = `tristan-${entity}-${stamp()}.csv`;
+      let filename = `alinea-core-${entity}-${stamp()}.csv`;
       const cd = res.headers.get("content-disposition") || "";
       const m = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(cd);
       if (m) {
